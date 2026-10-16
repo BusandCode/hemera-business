@@ -1,0 +1,355 @@
+import { useCallback, useState } from 'react';
+import {
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
+} from 'react-native';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { foodColors } from '../../src/constants/foodColors';
+import { fonts } from '../../src/constants/typography';
+import { ms } from '../../src/utils/responsive';
+import { BusinessHeader } from '../../src/components/BusinessHeader';
+import { VendorDialog, type VendorDialogConfig } from '../../src/components/VendorDialog';
+import { useAuth } from '../../src/context/AuthContext';
+import {
+  listMyBankAccounts,
+  maskAccountNumber,
+  deleteBankAccount,
+  type BankAccount,
+} from '../../src/lib/vendor';
+
+export default function ProfileScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { vendor, signOut } = useAuth();
+
+  const [banks, setBanks] = useState<BankAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
+
+  const load = useCallback(async () => {
+    if (!vendor) { setLoading(false); return; }
+    try {
+      const rows = await listMyBankAccounts(vendor.id);
+      setBanks(rows);
+    } finally {
+      setLoading(false);
+    }
+  }, [vendor?.id]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const confirmRemove = (bank: BankAccount) => {
+    setDialog({
+      tone: 'confirm',
+      title: 'Remove bank account?',
+      message: `Remove ${bank.bank_name} ${maskAccountNumber(bank.account_number)}? You'll need to add another before you can receive payouts.`,
+      primaryLabel: 'Remove',
+      secondaryLabel: 'Cancel',
+      onPrimary: async () => {
+        try {
+          await deleteBankAccount(bank.id);
+          await load();
+        } catch (e: any) {
+          setDialog({ tone: 'error', title: "Couldn't remove", message: e?.message ?? 'Please try again.' });
+        }
+      },
+    });
+  };
+
+  const confirmSignOut = () => {
+    setDialog({
+      tone: 'confirm',
+      title: 'Sign out?',
+      message: 'You will need to sign in again to manage your business.',
+      primaryLabel: 'Sign out',
+      secondaryLabel: 'Cancel',
+      onPrimary: () => { void signOut(); },
+    });
+  };
+
+  const statusTone = (() => {
+    const s = vendor?.status ?? 'pending';
+    if (s === 'active') return { bg: 'rgba(52,199,89,0.14)', color: foodColors.success, label: 'ACTIVE' };
+    if (s === 'suspended') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'SUSPENDED' };
+    if (s === 'rejected') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'REJECTED' };
+    return { bg: 'rgba(245,158,11,0.14)', color: '#B45309', label: 'PENDING' };
+  })();
+
+  const initial = (vendor?.business_name ?? 'H').trim().charAt(0).toUpperCase();
+
+  return (
+    <View style={styles.container}>
+      <StatusBar style="dark" />
+      <BusinessHeader />
+
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + ms(24) }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Business identity card */}
+        <View style={styles.identityCard}>
+          <View style={styles.logoWrap}>
+            <Text style={styles.logoInitial}>{initial}</Text>
+          </View>
+          <View style={styles.identityInfo}>
+            <Text style={styles.businessName} numberOfLines={1}>
+              {vendor?.business_name ?? 'Your business'}
+            </Text>
+            <Text style={styles.businessCategory}>
+              {vendor?.category === 'ewash' ? 'E-Wash · Laundry' : 'E-Chop · Food'}
+            </Text>
+          </View>
+          <View style={[styles.statusPill, { backgroundColor: statusTone.bg }]}>
+            <Text style={[styles.statusText, { color: statusTone.color }]}>{statusTone.label}</Text>
+          </View>
+        </View>
+
+        {/* Business details */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>BUSINESS DETAILS</Text>
+          <TouchableOpacity onPress={() => router.push('/business-information' as any)} hitSlop={8}>
+            <Text style={styles.sectionLink}>View all</Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.group}>
+          <Row icon="briefcase" label="Business name" value={vendor?.business_name ?? '—'} />
+          <Row icon="tag" label="Category" value={vendor?.category === 'ewash' ? 'E-Wash (Laundry)' : 'E-Chop (Food)'} />
+          <Row icon="phone" label="Business phone" value={vendor?.business_phone || 'Not set'} />
+          <Row icon="mail" label="Business email" value={vendor?.business_email || 'Not set'} />
+          <Row icon="map-pin" label="Service address" value={vendor?.address || 'Not set'} last />
+        </View>
+
+        {/* Location */}
+        <Text style={styles.sectionLabel}>SERVICE LOCATION</Text>
+        <View style={styles.group}>
+          <Row icon="map" label="State" value={vendor?.state || 'Not set'} />
+          <Row icon="navigation" label="LGA" value={vendor?.lga || 'Not set'} last />
+        </View>
+
+        {/* Payout bank account */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>PAYOUT BANK ACCOUNT</Text>
+          {banks.length > 0 && (
+            <TouchableOpacity onPress={() => router.push('/add-bank-account' as any)} hitSlop={8}>
+              <Text style={styles.sectionLink}>Change</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {loading ? (
+          <ActivityIndicator color={foodColors.primary} style={{ marginVertical: ms(20) }} />
+        ) : banks.length === 0 ? (
+          <TouchableOpacity
+            style={styles.addBankCard}
+            onPress={() => router.push('/add-bank-account' as any)}
+            activeOpacity={0.85}
+          >
+            <View style={styles.addBankIcon}>
+              <Feather name="plus" size={ms(18)} color={foodColors.primary} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.addBankTitle}>Add bank account</Text>
+              <Text style={styles.addBankSub}>Required for withdrawals</Text>
+            </View>
+            <Feather name="chevron-right" size={ms(18)} color={foodColors.textMuted} />
+          </TouchableOpacity>
+        ) : (
+          banks.map((b) => (
+            <View key={b.id} style={styles.bankCard}>
+              <View style={styles.bankIcon}>
+                <MaterialCommunityIcons name="bank-outline" size={ms(18)} color={foodColors.badgeBlue} />
+              </View>
+              <View style={styles.bankInfo}>
+                <Text style={styles.bankName} numberOfLines={1}>{b.bank_name}</Text>
+                <Text style={styles.bankSub} numberOfLines={1}>
+                  {b.account_name} · {maskAccountNumber(b.account_number)}
+                </Text>
+              </View>
+              {b.is_default && (
+                <View style={styles.defaultPill}>
+                  <Text style={styles.defaultPillText}>DEFAULT</Text>
+                </View>
+              )}
+              <TouchableOpacity onPress={() => confirmRemove(b)} hitSlop={10}>
+                <Feather name="trash-2" size={ms(16)} color={foodColors.textMuted} />
+              </TouchableOpacity>
+            </View>
+          ))
+        )}
+
+        {/* Support & legal */}
+        <Text style={styles.sectionLabel}>ACCOUNT</Text>
+        <View style={styles.group}>
+          <LinkRow icon="user" label="Personal information" onPress={() => router.push('/personal-information' as any)} />
+          <LinkRow icon="lock" label="Security" onPress={() => router.push('/security' as any)} />
+          <LinkRow icon="briefcase" label="Business information" onPress={() => router.push('/business-information' as any)} last />
+        </View>
+
+        <Text style={styles.sectionLabel}>SUPPORT & LEGAL</Text>
+        <View style={styles.group}>
+          <LinkRow icon="message-square" label="Live chat" onPress={() => router.push('/live-chat' as any)} />
+          <LinkRow icon="message-circle" label="Contact support" onPress={() => router.push('/contact-support' as any)} />
+          <LinkRow icon="file-text" label="Terms & Conditions" onPress={() => router.push('/terms-of-service' as any)} />
+          <LinkRow icon="shield" label="Privacy Policy" onPress={() => router.push('/privacy-policy' as any)} />
+          <LinkRow icon="bell" label="Notifications" onPress={() => router.push('/notification-settings' as any)} last />
+        </View>
+
+        {/* Sign out */}
+        <TouchableOpacity style={styles.signOut} onPress={confirmSignOut} activeOpacity={0.85}>
+          <Feather name="log-out" size={ms(16)} color={foodColors.primary} />
+          <Text style={styles.signOutText}>Sign out</Text>
+        </TouchableOpacity>
+
+        <Text style={styles.footerVersion}>Hemera Business · v1.0.0</Text>
+      </ScrollView>
+
+      <VendorDialog visible={!!dialog} config={dialog} onClose={() => setDialog(null)} />
+    </View>
+  );
+}
+
+function Row({
+  icon, label, value, last,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  label: string;
+  value: string;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.row, last && styles.rowLast]}>
+      <View style={styles.rowIcon}>
+        <Feather name={icon} size={ms(14)} color={foodColors.primary} />
+      </View>
+      <View style={styles.rowInfo}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowValue} numberOfLines={2}>{value}</Text>
+      </View>
+    </View>
+  );
+}
+
+function LinkRow({
+  icon, label, onPress, last,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  label: string;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  return (
+    <TouchableOpacity
+      style={[styles.row, last && styles.rowLast]}
+      onPress={onPress}
+      activeOpacity={0.75}
+    >
+      <View style={styles.rowIcon}>
+        <Feather name={icon} size={ms(14)} color={foodColors.primary} />
+      </View>
+      <Text style={styles.linkLabel}>{label}</Text>
+      <Feather name="chevron-right" size={ms(18)} color={foodColors.textMuted} />
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: foodColors.background },
+  content: { paddingHorizontal: ms(20) },
+
+  // Identity
+  identityCard: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(12),
+    backgroundColor: foodColors.surface, borderRadius: ms(18),
+    padding: ms(14), borderWidth: 1, borderColor: foodColors.border,
+  },
+  logoWrap: {
+    width: ms(52), height: ms(52), borderRadius: ms(16),
+    backgroundColor: foodColors.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  logoInitial: { fontSize: ms(24), fontFamily: fonts.poppins.bold, color: '#fff' },
+  identityInfo: { flex: 1, minWidth: 0 },
+  businessName: { fontSize: ms(15), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
+  businessCategory: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
+  statusPill: { paddingHorizontal: ms(10), paddingVertical: ms(5), borderRadius: ms(10) },
+  statusText: { fontSize: ms(9.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.5 },
+
+  sectionLabel: {
+    fontSize: ms(10.5), letterSpacing: 0.6,
+    fontFamily: fonts.poppins.bold, color: foodColors.textMuted,
+    marginTop: ms(22), marginBottom: ms(8),
+  },
+  sectionHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginTop: ms(22), marginBottom: ms(8),
+  },
+  sectionLink: { fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: foodColors.primary },
+
+  group: {
+    backgroundColor: foodColors.surface, borderRadius: ms(16),
+    paddingHorizontal: ms(14), borderWidth: 1, borderColor: foodColors.border,
+  },
+
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(12),
+    paddingVertical: ms(12),
+    borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.04)',
+  },
+  rowLast: { borderBottomWidth: 0 },
+  rowIcon: {
+    width: ms(32), height: ms(32), borderRadius: ms(10),
+    backgroundColor: 'rgba(226,58,46,0.08)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  rowInfo: { flex: 1, minWidth: 0 },
+  rowLabel: { fontSize: ms(11), fontFamily: fonts.poppins.regular, color: foodColors.textMuted },
+  rowValue: { fontSize: ms(13), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary, marginTop: ms(2) },
+  linkLabel: { flex: 1, fontSize: ms(13.5), fontFamily: fonts.poppins.medium, color: foodColors.textPrimary },
+
+  // Bank
+  addBankCard: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(12),
+    backgroundColor: foodColors.surface, borderRadius: ms(14),
+    padding: ms(14), borderWidth: 1.4,
+    borderStyle: 'dashed', borderColor: foodColors.primary,
+  },
+  addBankIcon: {
+    width: ms(38), height: ms(38), borderRadius: ms(12),
+    backgroundColor: foodColors.primaryLight,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  addBankTitle: { fontSize: ms(14), fontFamily: fonts.poppins.bold, color: foodColors.primary },
+  addBankSub: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
+
+  bankCard: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(12),
+    backgroundColor: foodColors.surface, borderRadius: ms(14),
+    padding: ms(14), borderWidth: 1, borderColor: foodColors.border,
+    marginBottom: ms(8),
+  },
+  bankIcon: {
+    width: ms(36), height: ms(36), borderRadius: ms(10),
+    backgroundColor: 'rgba(37,93,222,0.10)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  bankInfo: { flex: 1, minWidth: 0 },
+  bankName: { fontSize: ms(13.5), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
+  bankSub: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
+  defaultPill: { backgroundColor: 'rgba(52,199,89,0.14)', paddingHorizontal: ms(8), paddingVertical: ms(3), borderRadius: ms(8) },
+  defaultPillText: { fontSize: ms(9), fontFamily: fonts.poppins.bold, color: foodColors.success, letterSpacing: 0.4 },
+
+  // Sign out
+  signOut: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ms(8),
+    paddingVertical: ms(16), marginTop: ms(24),
+  },
+  signOutText: { fontSize: ms(14), fontFamily: fonts.poppins.bold, color: foodColors.primary },
+  footerVersion: {
+    textAlign: 'center', fontSize: ms(11),
+    fontFamily: fonts.poppins.regular, color: foodColors.textMuted,
+    marginTop: ms(6),
+  },
+});
