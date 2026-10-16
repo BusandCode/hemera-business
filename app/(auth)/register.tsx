@@ -19,6 +19,7 @@ import { termsOfUse, privacyPolicy } from '../../src/constants/legalContent';
 import { LegalModal } from '../../src/components/LegalModal';
 import { useAuth } from '../../src/context/AuthContext';
 import type { VendorCategory } from '../../src/lib/vendor';
+import { VendorDialog } from '../../src/components/VendorDialog';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MIN_PASSWORD = 8;
@@ -80,6 +81,7 @@ export default function RegisterScreen() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [otp, setOtp] = useState('');
   const [cooldown, setCooldown] = useState(0);
 
@@ -134,6 +136,7 @@ export default function RegisterScreen() {
         address: businessAddress.trim(),
         state: stateName,
         lga,
+        applicantName: fullName.trim(),
       });
       if (!signedIn) {
         setOtp('');
@@ -156,13 +159,14 @@ export default function RegisterScreen() {
     setError('');
     try {
       await verifyOtp(businessEmail.trim(), otp);
-      router.replace('/(tabs)' as any);
+      setApprovalOpen(true);
     } catch (e) {
       setError(friendlyAuthError(e));
     } finally {
       setBusy(false);
     }
   };
+;
 
   const handleResend = async () => {
     if (busy || cooldown > 0) return;
@@ -475,9 +479,22 @@ export default function RegisterScreen() {
         doc={privacyPolicy}
         onClose={() => setPrivacyOpen(false)}
       />
+
+      <VendorDialog
+        visible={approvalOpen}
+        config={{
+          tone: 'info',
+          title: 'Waiting for approval',
+          message: 'Your business account has been created. Hemera will review it and notify you once you are approved — you can start accepting orders right after.',
+          primaryLabel: 'Okay',
+          onPrimary: () => { setApprovalOpen(false); router.replace('/pending-approval' as any); },
+        }}
+        onClose={() => { setApprovalOpen(false); router.replace('/pending-approval' as any); }}
+      />
     </KeyboardAvoidingView>
   );
 }
+
 
 function Field({
   icon,

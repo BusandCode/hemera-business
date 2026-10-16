@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
+  Modal, Pressable, Image,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -27,6 +28,7 @@ export default function ProfileScreen() {
 
   const [banks, setBanks] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
 
   const load = useCallback(async () => {
@@ -40,6 +42,16 @@ export default function ProfileScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const initial = (vendor?.business_name ?? 'H').trim().charAt(0).toUpperCase();
+
+  const statusTone = (() => {
+    const st = vendor?.status ?? 'pending';
+    if (st === 'active') return { bg: 'rgba(52,199,89,0.14)', color: foodColors.success, label: 'ACTIVE' };
+    if (st === 'suspended') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'SUSPENDED' };
+    if (st === 'rejected') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'REJECTED' };
+    return { bg: 'rgba(245,158,11,0.14)', color: '#B45309', label: 'PENDING' };
+  })();
 
   const confirmRemove = (bank: BankAccount) => {
     setDialog({
@@ -70,16 +82,6 @@ export default function ProfileScreen() {
     });
   };
 
-  const statusTone = (() => {
-    const s = vendor?.status ?? 'pending';
-    if (s === 'active') return { bg: 'rgba(52,199,89,0.14)', color: foodColors.success, label: 'ACTIVE' };
-    if (s === 'suspended') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'SUSPENDED' };
-    if (s === 'rejected') return { bg: 'rgba(226,58,46,0.10)', color: foodColors.primary, label: 'REJECTED' };
-    return { bg: 'rgba(245,158,11,0.14)', color: '#B45309', label: 'PENDING' };
-  })();
-
-  const initial = (vendor?.business_name ?? 'H').trim().charAt(0).toUpperCase();
-
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -89,11 +91,20 @@ export default function ProfileScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + ms(24) }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Business identity card */}
+        {/* Logo + identity — the logo only appears above the card if it exists */}
         <View style={styles.identityCard}>
-          <View style={styles.logoWrap}>
-            <Text style={styles.logoInitial}>{initial}</Text>
-          </View>
+          <TouchableOpacity
+            style={styles.logoWrap}
+            onPress={() => vendor?.logo_url ? setViewerOpen(true) : null}
+            activeOpacity={vendor?.logo_url ? 0.85 : 1}
+          >
+            {vendor?.logo_url ? (
+              <Image source={{ uri: vendor.logo_url }} style={styles.logoImage} />
+            ) : (
+              <Text style={styles.logoInitial}>{initial}</Text>
+            )}
+          </TouchableOpacity>
+
           <View style={styles.identityInfo}>
             <Text style={styles.businessName} numberOfLines={1}>
               {vendor?.business_name ?? 'Your business'}
@@ -107,26 +118,40 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {vendor && vendor.status !== 'active' && (
+          <View style={styles.pendingApprovalCard}>
+            <View style={styles.pendingApprovalIcon}>
+              <Feather name="clock" size={ms(16)} color="#B45309" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pendingApprovalTitle}>Waiting for approval</Text>
+              <Text style={styles.pendingApprovalSub}>
+                Hemera is reviewing your business. You'll be able to accept orders once you're approved.
+              </Text>
+            </View>
+          </View>
+        )}
+
         {/* Business details */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionLabel}>BUSINESS DETAILS</Text>
-          <TouchableOpacity onPress={() => router.push('/business-information' as any)} hitSlop={8}>
+          {/* <TouchableOpacity onPress={() => router.push('/business-information' as any)} hitSlop={8}>
             <Text style={styles.sectionLink}>View all</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
         <View style={styles.group}>
           <Row icon="briefcase" label="Business name" value={vendor?.business_name ?? '—'} />
           <Row icon="tag" label="Category" value={vendor?.category === 'ewash' ? 'E-Wash (Laundry)' : 'E-Chop (Food)'} />
-          <Row icon="phone" label="Business phone" value={vendor?.business_phone || 'Not set'} />
-          <Row icon="mail" label="Business email" value={vendor?.business_email || 'Not set'} />
-          <Row icon="map-pin" label="Service address" value={vendor?.address || 'Not set'} last />
+          <Row icon="phone" label="Business phone" value={vendor?.business_phone?.trim() || 'Not set'} />
+          <Row icon="mail" label="Business email" value={vendor?.business_email?.trim() || 'Not set'} />
+          <Row icon="map-pin" label="Service address" value={vendor?.address?.trim() || 'Not set'} last />
         </View>
 
         {/* Location */}
         <Text style={styles.sectionLabel}>SERVICE LOCATION</Text>
         <View style={styles.group}>
-          <Row icon="map" label="State" value={vendor?.state || 'Not set'} />
-          <Row icon="navigation" label="LGA" value={vendor?.lga || 'Not set'} last />
+          <Row icon="map" label="State" value={vendor?.state?.trim() || 'Not set'} />
+          <Row icon="navigation" label="LGA" value={vendor?.lga?.trim() || 'Not set'} last />
         </View>
 
         {/* Payout bank account */}
@@ -180,14 +205,16 @@ export default function ProfileScreen() {
           ))
         )}
 
-        {/* Support & legal */}
+        {/* Account */}
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.group}>
           <LinkRow icon="user" label="Personal information" onPress={() => router.push('/personal-information' as any)} />
           <LinkRow icon="lock" label="Security" onPress={() => router.push('/security' as any)} />
-          <LinkRow icon="briefcase" label="Business information" onPress={() => router.push('/business-information' as any)} last />
+          <LinkRow icon="briefcase" label="Business information" onPress={() => router.push('/business-information' as any)} />
+          <LinkRow icon="credit-card" label="Payment methods" onPress={() => router.push('/payment-methods' as any)} last />
         </View>
 
+        {/* Support & legal */}
         <Text style={styles.sectionLabel}>SUPPORT & LEGAL</Text>
         <View style={styles.group}>
           <LinkRow icon="message-square" label="Live chat" onPress={() => router.push('/live-chat' as any)} />
@@ -197,7 +224,6 @@ export default function ProfileScreen() {
           <LinkRow icon="bell" label="Notifications" onPress={() => router.push('/notification-settings' as any)} last />
         </View>
 
-        {/* Sign out */}
         <TouchableOpacity style={styles.signOut} onPress={confirmSignOut} activeOpacity={0.85}>
           <Feather name="log-out" size={ms(16)} color={foodColors.primary} />
           <Text style={styles.signOutText}>Sign out</Text>
@@ -205,6 +231,12 @@ export default function ProfileScreen() {
 
         <Text style={styles.footerVersion}>Hemera Business · v1.0.0</Text>
       </ScrollView>
+
+      <ImageViewer
+        visible={viewerOpen}
+        uri={vendor?.logo_url ?? null}
+        onClose={() => setViewerOpen(false)}
+      />
 
       <VendorDialog visible={!!dialog} config={dialog} onClose={() => setDialog(null)} />
     </View>
@@ -255,6 +287,27 @@ function LinkRow({
   );
 }
 
+function ImageViewer({
+  visible, uri, onClose,
+}: { visible: boolean; uri: string | null; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <View style={styles.viewerBackdrop}>
+        <TouchableOpacity
+          style={[styles.viewerClose, { top: insets.top + ms(10) }]}
+          onPress={onClose}
+          hitSlop={12}
+        >
+          <Feather name="x" size={ms(22)} color="#fff" />
+        </TouchableOpacity>
+
+        {uri ? <Image source={{ uri }} style={styles.viewerImage} resizeMode="contain" /> : null}
+      </View>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: foodColors.background },
   content: { paddingHorizontal: ms(20) },
@@ -269,13 +322,36 @@ const styles = StyleSheet.create({
     width: ms(52), height: ms(52), borderRadius: ms(16),
     backgroundColor: foodColors.primary,
     alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden',
   },
+  logoImage: { width: '100%', height: '100%' },
   logoInitial: { fontSize: ms(24), fontFamily: fonts.poppins.bold, color: '#fff' },
   identityInfo: { flex: 1, minWidth: 0 },
   businessName: { fontSize: ms(15), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
   businessCategory: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
   statusPill: { paddingHorizontal: ms(10), paddingVertical: ms(5), borderRadius: ms(10) },
   statusText: { fontSize: ms(9.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.5 },
+
+  pendingApprovalCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: ms(12),
+    backgroundColor: 'rgba(245,158,11,0.10)',
+    borderRadius: ms(14), padding: ms(14),
+    marginTop: ms(12),
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.25)',
+  },
+  pendingApprovalIcon: {
+    width: ms(32), height: ms(32), borderRadius: ms(10),
+    backgroundColor: 'rgba(245,158,11,0.18)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  pendingApprovalTitle: {
+    fontSize: ms(13.5), fontFamily: fonts.poppins.bold, color: '#B45309',
+  },
+  pendingApprovalSub: {
+    fontSize: ms(11.5), lineHeight: ms(16),
+    fontFamily: fonts.poppins.regular, color: '#8A5A00',
+    marginTop: ms(2),
+  },
 
   sectionLabel: {
     fontSize: ms(10.5), letterSpacing: 0.6,
@@ -292,7 +368,6 @@ const styles = StyleSheet.create({
     backgroundColor: foodColors.surface, borderRadius: ms(16),
     paddingHorizontal: ms(14), borderWidth: 1, borderColor: foodColors.border,
   },
-
   row: {
     flexDirection: 'row', alignItems: 'center', gap: ms(12),
     paddingVertical: ms(12),
@@ -351,5 +426,25 @@ const styles = StyleSheet.create({
     textAlign: 'center', fontSize: ms(11),
     fontFamily: fonts.poppins.regular, color: foodColors.textMuted,
     marginTop: ms(6),
+  },
+
+  // Image viewer
+  viewerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerImage: { width: '100%', height: '100%' },
+  viewerClose: {
+    position: 'absolute',
+    right: ms(20),
+    width: ms(40),
+    height: ms(40),
+    borderRadius: ms(20),
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
   },
 });

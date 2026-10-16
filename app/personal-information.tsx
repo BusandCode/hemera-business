@@ -14,9 +14,12 @@ export default function PersonalInformationScreen() {
   const { session, vendor } = useAuth();
 
   const meta = (session?.user.user_metadata ?? {}) as Record<string, any>;
-  const fullName = String(meta.full_name ?? '—');
-  const phone = String(meta.phone ?? '—');
+  const fullName = String(meta.full_name ?? '').trim() || '—';
   const email = session?.user.email ?? '—';
+  // Prefer the account phone; fall back to the business phone.
+  const phone = String(meta.phone ?? '').trim() || vendor?.business_phone?.trim() || '—';
+
+  const initial = (fullName === '—' ? 'U' : fullName.charAt(0)).toUpperCase();
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -32,9 +35,7 @@ export default function PersonalInformationScreen() {
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.avatarBlock}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarInitial}>
-              {(fullName || 'U').trim().charAt(0).toUpperCase()}
-            </Text>
+            <Text style={styles.avatarInitial}>{initial}</Text>
           </View>
           <Text style={styles.avatarName}>{fullName}</Text>
           <Text style={styles.avatarRole}>

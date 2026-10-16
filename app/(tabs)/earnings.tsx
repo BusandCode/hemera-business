@@ -129,16 +129,6 @@ export default function EarningsScreen() {
               <Feather name="arrow-right" size={ms(16)} color="#fff" />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.payoutBtn}
-              onPress={() => router.push('/request-payout' as any)}
-              activeOpacity={0.9}
-            >
-              <Feather name="arrow-up-circle" size={ms(18)} color="#fff" />
-              <Text style={styles.payoutBtnText}>Request payout</Text>
-              <Feather name="arrow-right" size={ms(16)} color="#fff" />
-            </TouchableOpacity>
-
             <Text style={styles.sectionTitle}>Payout History</Text>
 
             {payouts.length === 0 ? (
@@ -224,16 +214,6 @@ const styles = StyleSheet.create({
   payoutTitle: { fontSize: ms(13.5), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
   payoutSub: { fontSize: ms(11), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
   payoutAmount: { fontSize: ms(13.5), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
-
-  payoutBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: foodColors.primary, borderRadius: ms(16),
-    paddingVertical: ms(15), paddingHorizontal: ms(18),
-    marginTop: ms(16),
-    shadowColor: foodColors.primary, shadowOpacity: 0.25,
-    shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4,
-  },
-  payoutBtnText: { flex: 1, textAlign: 'center', fontSize: ms(14), fontFamily: fonts.poppins.bold, color: '#fff' },
 
   payoutBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

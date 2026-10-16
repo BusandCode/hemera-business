@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -48,13 +48,6 @@ export function BusinessHeader({ showBack = false }: Props) {
         <View style={styles.actions}>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/notifications' as any)}>
             <Feather name="bell" size={ms(18)} color={foodColors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/(tabs)/profile' as any)}>
-            {vendor?.logo_url ? (
-              <Image source={{ uri: vendor.logo_url }} style={styles.avatarImg} />
-            ) : (
-              <Feather name="user" size={ms(18)} color={foodColors.textPrimary} />
-            )}
           </TouchableOpacity>
         </View>
       </View>
@@ -116,7 +109,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1,
   },
-  avatarImg: { width: ms(38), height: ms(38), borderRadius: ms(12) },
 
   businessRow: {
     flexDirection: 'row',

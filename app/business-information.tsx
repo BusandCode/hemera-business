@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
@@ -13,6 +13,8 @@ export default function BusinessInformationScreen() {
   const insets = useSafeAreaInsets();
   const { vendor } = useAuth();
 
+  const initial = (vendor?.business_name ?? 'H').trim().charAt(0).toUpperCase();
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <StatusBar style="dark" />
@@ -25,14 +27,29 @@ export default function BusinessInformationScreen() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+        {/* Logo */}
+        <View style={styles.photoBlock}>
+          {vendor?.logo_url ? (
+            <Image source={{ uri: vendor.logo_url }} style={styles.photo} />
+          ) : (
+            <View style={[styles.photo, styles.photoFallback]}>
+              <Text style={styles.photoInitial}>{initial}</Text>
+            </View>
+          )}
+          <Text style={styles.businessName}>{vendor?.business_name ?? 'Your business'}</Text>
+          <Text style={styles.category}>
+            {vendor?.category === 'ewash' ? 'E-Wash · Laundry' : 'E-Chop · Food'}
+          </Text>
+        </View>
+
         <View style={styles.group}>
           <Row icon="briefcase" label="Business name" value={vendor?.business_name ?? '—'} />
           <Row icon="tag" label="Category" value={vendor?.category === 'ewash' ? 'E-Wash (Laundry)' : 'E-Chop (Food)'} />
-          <Row icon="phone" label="Business phone" value={vendor?.business_phone || 'Not set'} />
-          <Row icon="mail" label="Business email" value={vendor?.business_email || 'Not set'} />
-          <Row icon="map-pin" label="Street address" value={vendor?.address || 'Not set'} />
-          <Row icon="map" label="State" value={vendor?.state || 'Not set'} />
-          <Row icon="navigation" label="LGA" value={vendor?.lga || 'Not set'} last />
+          <Row icon="phone" label="Business phone" value={vendor?.business_phone?.trim() || 'Not set'} />
+          <Row icon="mail" label="Business email" value={vendor?.business_email?.trim() || 'Not set'} />
+          <Row icon="map-pin" label="Street address" value={vendor?.address?.trim() || 'Not set'} />
+          <Row icon="map" label="State" value={vendor?.state?.trim() || 'Not set'} />
+          <Row icon="navigation" label="LGA" value={vendor?.lga?.trim() || 'Not set'} last />
         </View>
 
         <TouchableOpacity
@@ -48,7 +65,7 @@ export default function BusinessInformationScreen() {
           <Feather name="info" size={ms(16)} color={foodColors.badgeBlue} />
           <Text style={styles.infoText}>
             Your business name, category and service location are locked after approval. Contact
-            support to change them.
+            support to change them. You can still update your phone, email, address and photo.
           </Text>
         </View>
       </ScrollView>
@@ -72,13 +89,18 @@ function Row({ icon, label, value, last }: { icon: keyof typeof Feather.glyphMap
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: foodColors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: ms(20), paddingBottom: ms(12),
-  },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: ms(20), paddingBottom: ms(12) },
   backBtn: { width: ms(36), height: ms(36), alignItems: 'flex-start', justifyContent: 'center' },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: ms(16), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
   content: { paddingHorizontal: ms(20) },
+
+  photoBlock: { alignItems: 'center', marginBottom: ms(22) },
+  photo: { width: ms(96), height: ms(96), borderRadius: ms(48), backgroundColor: foodColors.border },
+  photoFallback: { backgroundColor: foodColors.primary, alignItems: 'center', justifyContent: 'center' },
+  photoInitial: { fontSize: ms(36), fontFamily: fonts.poppins.bold, color: '#fff' },
+  businessName: { fontSize: ms(17), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary, marginTop: ms(12) },
+  category: { fontSize: ms(12), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
+
   group: { backgroundColor: foodColors.surface, borderRadius: ms(16), paddingHorizontal: ms(14), borderWidth: 1, borderColor: foodColors.border },
   row: { flexDirection: 'row', alignItems: 'center', gap: ms(12), paddingVertical: ms(12), borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.04)' },
   rowLast: { borderBottomWidth: 0 },

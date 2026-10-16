@@ -9,6 +9,7 @@ export default function TabsLayout() {
 
   if (loading) return <SplashScreenView />;
   if (!session) return <Redirect href={'/(auth)/sign-in' as any} />;
+
   if (vendorLoading && !vendor) {
     return (
       <View style={styles.center}>
@@ -16,8 +17,13 @@ export default function TabsLayout() {
       </View>
     );
   }
+
   if (session && !vendor && !vendorLoading) {
     return <Redirect href={'/(auth)/register' as any} />;
+  }
+
+  if (vendor && vendor.status !== 'active') {
+    return <Redirect href={'/pending-approval' as any} />;
   }
 
   return (

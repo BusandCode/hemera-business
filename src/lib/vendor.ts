@@ -57,6 +57,7 @@ export type CreateVendorInput = {
   address?: string;
   state?: string;
   lga?: string;
+  applicantName?: string;
 };
 
 export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
@@ -81,6 +82,21 @@ export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
     .single();
 
   if (error) throw new Error(error.message);
+
+  // Also create an application row so admin sees this under Partner requests.
+  await supabase.from('vendor_applications').insert({
+    type: input.category,
+    applicant_name: input.applicantName?.trim() || input.businessName.trim(),
+    email: (input.businessEmail ?? session.user.email ?? '').trim().toLowerCase(),
+    phone: input.businessPhone?.trim() || '',
+    store_name: input.businessName.trim(),
+    store_description: '',
+    address: input.address?.trim() || '',
+    state: input.state?.trim() || '',
+    lga: input.lga?.trim() || '',
+    status: 'review',
+  });
+
   return data as Vendor;
 }
 
@@ -134,11 +150,7 @@ export type AddBankAccountInput = {
 };
 
 export async function addBankAccount(input: AddBankAccountInput): Promise<BankAccount> {
-  await supabase
-    .from('vendor_bank_accounts')
-    .update({ is_default: false })
-    .eq('vendor_id', input.vendorId)
-    .eq('is_default', true);
+  await supabase.from('vendor_bank_accounts').delete().eq('vendor_id', input.vendorId);
 
   const { data, error } = await supabase
     .from('vendor_bank_accounts')
@@ -168,4 +180,54 @@ export function maskAccountNumber(n: string): string {
 
 export function formatNaira(amount: number): string {
   return `₦${amount.toLocaleString()}`;
+}
+
+// ---------------------------------------------------------------------------
+// Business logo upload
+// ---------------------------------------------------------------------------
+const LOGO_BUCKET = 'vendor-logos';
+
+const isLocalUri = (uri: string) => /^(file|content|ph|assets-library|data):/i.test(uri);
+
+async function uploadVendorLogo(vendorId: string, localUri: string): Promise<string> {
+  const res = await fetch(localUri);
+  const body = await res.arrayBuffer();
+  if (!body.byteLength) throw new Error('Could not read the selected image.');
+
+  const rawExt = localUri.split('?')[0].split('.').pop()?.toLowerCase() ?? 'jpg';
+  const ext = ['png', 'webp', 'heic'].includes(rawExt) ? rawExt : 'jpg';
+  const contentType =
+    ext === 'png' ? 'image/png' :
+    ext === 'webp' ? 'image/webp' :
+    ext === 'heic' ? 'image/heic' : 'image/jpeg';
+
+  const path = `${vendorId}/logo.${ext}`;
+
+  const { data: existing } = await supabase.storage.from(LOGO_BUCKET).list(vendorId);
+  if (existing?.length) {
+    await supabase.storage.from(LOGO_BUCKET).remove(existing.map((f) => `${vendorId}/${f.name}`));
+  }
+
+  const { error } = await supabase.storage
+    .from(LOGO_BUCKET)
+    .upload(path, body, { contentType, upsert: true, cacheControl: '3600' });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(LOGO_BUCKET).getPublicUrl(path);
+  return `${data.publicUrl}?v=${Date.now()}`;
+}
+
+export async function setVendorLogo(vendorId: string, localUri: string): Promise<string> {
+  const url = await uploadVendorLogo(vendorId, localUri);
+  const { error } = await supabase.from('vendors').update({ logo_url: url }).eq('id', vendorId);
+  if (error) throw new Error(error.message);
+  return url;
+}
+
+export async function clearVendorLogo(vendorId: string): Promise<void> {
+  const { data: existing } = await supabase.storage.from(LOGO_BUCKET).list(vendorId);
+  if (existing?.length) {
+    await supabase.storage.from(LOGO_BUCKET).remove(existing.map((f) => `${vendorId}/${f.name}`));
+  }
+  await supabase.from('vendors').update({ logo_url: null }).eq('id', vendorId);
 }
