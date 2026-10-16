@@ -11,8 +11,9 @@ export type VendorDialogTone = 'error' | 'success' | 'info' | 'confirm';
 
 export type VendorDialogConfig = {
   tone: VendorDialogTone;
-  title: string;
+  title?: string;
   message?: string;
+  hideIcon?: boolean;
   primaryLabel?: string;
   onPrimary?: () => void;
   secondaryLabel?: string;
@@ -42,6 +43,11 @@ export function VendorDialog({
   const scale = useRef(new Animated.Value(0.9)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
+  const showIcon = !config?.hideIcon;
+  const hasTitle = !!config?.title;
+  // When there's no icon and no title, the message is the headline.
+  const messageOnly = !showIcon && !hasTitle;
+
   useEffect(() => {
     if (!visible) return;
     scale.setValue(0.9);
@@ -70,14 +76,27 @@ export function VendorDialog({
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={handleSecondary} />
 
         <Animated.View style={[styles.card, { opacity, transform: [{ scale }] }]}>
-          <View style={[styles.iconRing, { backgroundColor: t.bg }]}>
-            <View style={[styles.iconCircle, { backgroundColor: t.accent }]}>
-              <Feather name={t.icon} size={ms(24)} color="#fff" />
+          {showIcon && (
+            <View style={[styles.iconRing, { backgroundColor: t.bg }]}>
+              <View style={[styles.iconCircle, { backgroundColor: t.accent }]}>
+                <Feather name={t.icon} size={ms(24)} color="#fff" />
+              </View>
             </View>
-          </View>
+          )}
 
-          <Text style={styles.title}>{config?.title ?? ''}</Text>
-          {!!config?.message && <Text style={styles.message}>{config.message}</Text>}
+          {hasTitle && <Text style={styles.title}>{config?.title}</Text>}
+
+          {!!config?.message && (
+            <Text
+              style={[
+                styles.message,
+                !hasTitle && styles.messageNoTitle,
+                messageOnly && styles.messageProminent,
+              ]}
+            >
+              {config.message}
+            </Text>
+          )}
 
           {tone === 'confirm' ? (
             <View style={styles.buttonRow}>
@@ -98,7 +117,7 @@ export function VendorDialog({
             </View>
           ) : (
             <TouchableOpacity
-              style={[styles.button, { backgroundColor: t.accent }]}
+              style={[styles.button, styles.buttonSingle, { backgroundColor: t.accent }]}
               onPress={handlePrimary}
               activeOpacity={0.85}
             >
@@ -163,6 +182,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: ms(8),
   },
+  messageNoTitle: {
+    marginTop: 0,
+  },
+  messageProminent: {
+    fontSize: ms(15),
+    lineHeight: ms(22),
+    fontFamily: fonts.poppins.semiBold,
+    color: foodColors.textPrimary,
+    paddingHorizontal: ms(4),
+  },
   buttonRow: {
     flexDirection: 'row',
     gap: ms(10),
@@ -175,6 +204,11 @@ const styles = StyleSheet.create({
     borderRadius: ms(25),
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  buttonSingle: {
+    flex: 0,
+    alignSelf: 'stretch',
+    marginTop: ms(22),
   },
   buttonGhost: {
     backgroundColor: foodColors.background,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator,
   Animated, Platform, KeyboardAvoidingView, Keyboard, ScrollView, useWindowDimensions,
+  Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -131,6 +132,7 @@ export function LockScreen({ onUnlock, onForgotPin, onSwitchAccount, hasPin }: P
   const businessName = vendor?.business_name?.trim() || 'there';
   const initial = businessName.charAt(0).toUpperCase();
   const email = session?.user.email ?? '';
+  const logoUrl = vendor?.logo_url ?? null;
 
   const handlePinKey = (key: string) => {
     if (loading) return;
@@ -206,9 +208,17 @@ export function LockScreen({ onUnlock, onForgotPin, onSwitchAccount, hasPin }: P
           >
             <View style={styles.top}>
               <View style={[styles.avatarRing, { width: avatarSize, height: avatarSize, borderRadius: avatarSize / 2, marginBottom: compact ? ms(12) : ms(20) }]}>
-                <View style={[styles.avatarFallback, { borderRadius: avatarSize / 2 }]}>
-                  <Text style={styles.avatarText}>{initial}</Text>
-                </View>
+                {logoUrl ? (
+                  <Image
+                    source={{ uri: logoUrl }}
+                    style={[styles.avatarImg, { borderRadius: avatarSize / 2 }]}
+                    accessibilityLabel={`${businessName} logo`}
+                  />
+                ) : (
+                  <View style={[styles.avatarFallback, { borderRadius: avatarSize / 2 }]}>
+                    <Text style={styles.avatarText}>{initial}</Text>
+                  </View>
+                )}
                 <View style={styles.lockBadge}>
                   <Feather name="lock" size={ms(13)} color={foodColors.primary} />
                 </View>
@@ -317,6 +327,10 @@ const styles = StyleSheet.create({
   top: { alignItems: 'center', width: '100%' },
 
   avatarRing: { borderWidth: 2, borderColor: foodColors.primary, padding: ms(3) },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
+  },
   avatarFallback: { width: '100%', height: '100%', backgroundColor: foodColors.surface, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: ms(30), fontFamily: fonts.poppins.bold, color: foodColors.primary },
   lockBadge: {

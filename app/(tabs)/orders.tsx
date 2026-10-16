@@ -12,6 +12,7 @@ import { fonts } from '../../src/constants/typography';
 import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { useAuth } from '../../src/context/AuthContext';
+import { useVendorAccess } from '../../src/hooks/useVendorAccess';
 import { supabase } from '../../src/lib/supabase';
 import { formatNaira } from '../../src/lib/vendor';
 import { toStage, FLOW_META, type VendorStage } from '../../src/components/orders/statusFlow';
@@ -29,6 +30,7 @@ type Order = {
 export default function OrdersScreen() {
   const router = useRouter();
   const { vendor } = useAuth();
+  const access = useVendorAccess();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -317,6 +319,16 @@ const styles = StyleSheet.create({
   rowRef: { fontSize: ms(13), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
   rowMeta: { fontSize: ms(11), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
   rowAmount: { fontSize: ms(13), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
+
+  pendingBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(10),
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.25)',
+    borderRadius: ms(12), padding: ms(12), marginBottom: ms(14),
+  },
+  pendingBannerText: {
+    flex: 1, fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: '#B45309', lineHeight: ms(16),
+  },
 
   bottomSpacer: { height: ms(20) },
 });

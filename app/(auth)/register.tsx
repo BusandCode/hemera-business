@@ -18,6 +18,7 @@ import {
 import { termsOfUse, privacyPolicy } from '../../src/constants/legalContent';
 import { LegalModal } from '../../src/components/LegalModal';
 import { useAuth } from '../../src/context/AuthContext';
+import { supabase } from '../../src/lib/supabase';
 import type { VendorCategory } from '../../src/lib/vendor';
 import { VendorDialog } from '../../src/components/VendorDialog';
 
@@ -125,6 +126,18 @@ export default function RegisterScreen() {
     setBusy(true);
     setError('');
     try {
+      // Block admin accounts from registering as a vendor.
+      const { data: isAdmin } = await supabase.rpc('is_admin_email', {
+        p_email: businessEmail.trim(),
+      });
+      if (isAdmin === true) {
+        setError(
+          'This email is registered to a Hemera admin account. Please sign in to the admin dashboard instead.'
+        );
+        setBusy(false);
+        return;
+      }
+
       const signedIn = await signUp({
         email: businessEmail.trim(),
         password,
@@ -166,7 +179,6 @@ export default function RegisterScreen() {
       setBusy(false);
     }
   };
-;
 
   const handleResend = async () => {
     if (busy || cooldown > 0) return;
@@ -197,11 +209,14 @@ export default function RegisterScreen() {
 
   if (step === 'otp') {
     return (
-      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <StatusBar style="dark" />
         <ScrollView
           contentContainerStyle={[styles.content, { paddingTop: insets.top + ms(40), paddingBottom: insets.bottom + ms(40) }]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.brandRow}>
             <View style={styles.logoDot} />
@@ -263,11 +278,13 @@ export default function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + ms(24), paddingBottom: insets.bottom + ms(40) }]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         <TouchableOpacity style={styles.backButton} onPress={() => router.back()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -487,9 +504,9 @@ export default function RegisterScreen() {
           title: 'Waiting for approval',
           message: 'Your business account has been created. Hemera will review it and notify you once you are approved — you can start accepting orders right after.',
           primaryLabel: 'Okay',
-          onPrimary: () => { setApprovalOpen(false); router.replace('/pending-approval' as any); },
+          onPrimary: () => { setApprovalOpen(false); router.replace('/(tabs)' as any); },
         }}
-        onClose={() => { setApprovalOpen(false); router.replace('/pending-approval' as any); }}
+        onClose={() => { setApprovalOpen(false); router.replace('/(tabs)' as any); }}
       />
     </KeyboardAvoidingView>
   );

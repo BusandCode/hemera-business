@@ -22,10 +22,7 @@ export default function TabsLayout() {
     return <Redirect href={'/(auth)/register' as any} />;
   }
 
-  if (vendor && vendor.status !== 'active') {
-    return <Redirect href={'/pending-approval' as any} />;
-  }
-
+  // Pending vendors land on the tabs. Individual screens disable actions.
   return (
     <Tabs
       screenOptions={{ headerShown: false }}

@@ -72,15 +72,15 @@ export default function ProfileScreen() {
   };
 
   const confirmSignOut = () => {
-    setDialog({
-      tone: 'confirm',
-      title: 'Sign out?',
-      message: 'You will need to sign in again to manage your business.',
-      primaryLabel: 'Sign out',
-      secondaryLabel: 'Cancel',
-      onPrimary: () => { void signOut(); },
-    });
-  };
+  setDialog({
+    tone: 'confirm',
+    message: 'Are you sure you want to log out of Hemera?',
+    primaryLabel: 'Yes',
+    secondaryLabel: 'No',
+    hideIcon: true,
+    onPrimary: () => { void signOut(); },
+  });
+};
 
   return (
     <View style={styles.container}>

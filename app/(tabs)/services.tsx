@@ -11,11 +11,13 @@ import { fonts } from '../../src/constants/typography';
 import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { useAuth } from '../../src/context/AuthContext';
+import { useVendorAccess } from '../../src/hooks/useVendorAccess';
 import { useAvailability } from '../../src/context/AvailabilityContext';
 
 export default function ServicesScreen() {
   const router = useRouter();
   const { vendor, refreshVendor } = useAuth();
+  const access = useVendorAccess();
   const { accepting, busy, setAccepting } = useAvailability();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -39,6 +41,14 @@ export default function ServicesScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {!access.approved && (
+          <View style={styles.pendingBanner}>
+            <Feather name="clock" size={ms(16)} color="#B45309" />
+            <Text style={styles.pendingBannerText}>
+              Pending approval — actions are disabled until Hemera approves your business.
+            </Text>
+          </View>
+        )}
         <Text style={styles.title}>Services</Text>
         <Text style={styles.subtitle}>
           {isEwash
@@ -78,7 +88,7 @@ export default function ServicesScreen() {
                 ) : (
                   <Switch
                     value={accepting}
-                    onValueChange={setAccepting}
+                    onValueChange={(v) => { if (access.approved) setAccepting(v); }}
                     trackColor={{ false: '#5A5651', true: foodColors.success }}
                     thumbColor="#fff"
                     ios_backgroundColor="#5A5651"
@@ -236,5 +246,15 @@ const styles = StyleSheet.create({
     padding: ms(14), marginTop: ms(8),
   },
   infoText: { flex: 1, fontSize: ms(10.5), lineHeight: ms(15), fontFamily: fonts.poppins.regular, color: SOFT_TEXT },
+  pendingBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(10),
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.25)',
+    borderRadius: ms(12), padding: ms(12), marginBottom: ms(14),
+  },
+  pendingBannerText: {
+    flex: 1, fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: '#B45309', lineHeight: ms(16),
+  },
+
   bottomSpacer: { height: ms(20) },
 });

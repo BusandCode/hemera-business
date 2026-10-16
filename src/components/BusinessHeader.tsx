@@ -51,25 +51,6 @@ export function BusinessHeader({ showBack = false }: Props) {
           </TouchableOpacity>
         </View>
       </View>
-
-      {/* <View style={styles.businessRow}>
-        <View style={styles.businessIcon}>
-          <Feather
-            name={vendor?.category === 'ewash' ? 'droplet' : 'coffee'}
-            size={ms(14)}
-            color={foodColors.primary}
-          />
-        </View>
-        <View style={styles.businessInfo}>
-          <Text style={styles.businessName} numberOfLines={1}>
-            {vendor?.business_name ?? 'Your business'}
-          </Text>
-          <Text style={styles.businessLabel}>Business name</Text>
-        </View>
-        <View style={[styles.statusPill, { backgroundColor: statusBg }]}>
-          <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
-        </View>
-      </View> */}
     </View>
   );
 }

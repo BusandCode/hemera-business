@@ -15,6 +15,7 @@ type RegisterDetails = {
   email: string;
   password: string;
   fullName: string;
+  applicantName?: string;
 } & CreateVendorInput;
 
 type AuthContextType = {
@@ -152,18 +153,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     setSession(data.session);
 
-    if (data.session) {
-      await createVendor({
-        businessName: vendorInput.businessName,
-        category: vendorInput.category,
-        businessPhone: vendorInput.businessPhone,
-        businessEmail: vendorInput.businessEmail,
-        address: vendorInput.address,
-        state: vendorInput.state,
-        lga: vendorInput.lga,
-      });
-      const v = await getMyVendor();
-      setVendor(v);
+    // Create the vendor row immediately, whether or not the session exists yet.
+    // With email confirmation ON, data.session is null but data.user.id is valid;
+    // we still need the vendor row so the admin can approve the application.
+    if (data.user?.id) {
+      try {
+        await createVendor({
+          businessName: vendorInput.businessName,
+          category: vendorInput.category,
+          businessPhone: vendorInput.businessPhone,
+          businessEmail: vendorInput.businessEmail,
+          address: vendorInput.address,
+          state: vendorInput.state,
+          lga: vendorInput.lga,
+          applicantName: applicantName ?? fullName,
+        });
+      } catch (e) {
+        console.warn('[Auth] createVendor failed:', e);
+      }
+
+      if (data.session) {
+        const v = await getMyVendor();
+        setVendor(v);
+      }
     }
 
     return !!data.session;

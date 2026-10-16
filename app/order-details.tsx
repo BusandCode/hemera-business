@@ -13,6 +13,7 @@ import { ms } from '../src/utils/responsive';
 import { supabase } from '../src/lib/supabase';
 import { formatNaira } from '../src/lib/vendor';
 import { useAuth } from '../src/context/AuthContext';
+import { useVendorAccess } from '../src/hooks/useVendorAccess';
 import { VendorDialog, type VendorDialogConfig } from '../src/components/VendorDialog';
 import { StatusTimeline } from '../src/components/orders/StatusTimeline';
 import {
@@ -35,6 +36,7 @@ export default function OrderDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { vendor } = useAuth();
+  const access = useVendorAccess();
 
   const [order, setOrder] = useState<OrderRow | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,6 +79,7 @@ export default function OrderDetailsScreen() {
   const showAdvance = !!next && isMine;
 
   const accept = async () => {
+    if (!access.approved) return;
     if (!order || busy) return;
     setBusy(true);
     console.log('[order-details] accept →', order.id);
@@ -95,6 +98,7 @@ export default function OrderDetailsScreen() {
   };
 
   const advance = async () => {
+    if (!access.approved) return;
     if (!order || !next || busy) return;
     setBusy(true);
     console.log('[order-details] advance →', { from: order.status, to: next });
@@ -113,6 +117,7 @@ export default function OrderDetailsScreen() {
   };
 
   const release = () => {
+    if (!access.approved) return;
     if (!order) return;
     setDialog({
       tone: 'confirm',
@@ -134,6 +139,7 @@ export default function OrderDetailsScreen() {
   };
 
   const dismiss = () => {
+    if (!access.approved) return;
     if (!order || !vendor) return;
     setDialog({
       tone: 'confirm',
@@ -227,6 +233,15 @@ export default function OrderDetailsScreen() {
             </View>
           </View>
         </View>
+
+        {!access.approved && (
+          <View style={styles.pendingBanner}>
+            <Feather name="clock" size={ms(16)} color="#B45309" />
+            <Text style={styles.pendingBannerText}>
+              Pending approval — you can view this order but can't act on it yet.
+            </Text>
+          </View>
+        )}
 
         <Text style={styles.sectionTitle}>Status</Text>
         <View style={styles.card}>
