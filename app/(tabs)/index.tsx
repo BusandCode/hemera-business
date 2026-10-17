@@ -13,25 +13,22 @@ import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAvailability } from '../../src/context/AvailabilityContext';
 import { supabase } from '../../src/lib/supabase';
-import { formatNaira } from '../../src/lib/vendor';
+import { getVendorEarnings, formatKobo, EMPTY_EARNINGS, type EarningsSummary } from '../../src/lib/earnings';
+import { toStage, FLOW_META, type VendorStage } from '../../src/components/orders/statusFlow';
 
 type Stat = { label: string; value: string; icon: keyof typeof Feather.glyphMap; color: string };
 
-// New = broadcast offers still open for the vendor to accept.
-const NEW_STATUSES = ['scheduled', 'broadcast', 'pending', 'placed'];
-const PROGRESS_STATUSES = ['accepted', 'processing', 'picked-up', 'preparing', 'in-progress'];
-const READY_STATUSES = ['ready', 'ready-for-dispatch'];
-const DONE_STATUSES = ['delivered', 'completed'];
-const CANCELLED_STATUSES = ['cancelled', 'canceled', 'rejected', 'failed', 'refunded'];
+// Buckets use the same stages as the Orders tab and order timeline.
+const PROGRESS_STAGES: VendorStage[] = ['accepted', 'picked-up', 'processing', 'out-for-delivery'];
 
 const forest = foodColors.forestGreen;
 const AMBER = { bg: 'rgba(245,158,11,0.14)', color: '#B45309' };
 
-function statusTone(status: string) {
-  if (NEW_STATUSES.includes(status)) return AMBER;
-  if (READY_STATUSES.includes(status)) return { bg: 'rgba(31,107,79,0.12)', color: forest };
-  if (DONE_STATUSES.includes(status)) return { bg: 'rgba(52,199,89,0.16)', color: '#1B7A38' };
-  if (CANCELLED_STATUSES.includes(status)) return { bg: 'rgba(255,59,48,0.10)', color: foodColors.error };
+function statusTone(stage: VendorStage) {
+  if (stage === 'new') return AMBER;
+  if (stage === 'ready') return { bg: 'rgba(31,107,79,0.12)', color: forest };
+  if (stage === 'delivered') return { bg: 'rgba(52,199,89,0.16)', color: '#1B7A38' };
+  if (stage === 'cancelled') return { bg: 'rgba(255,59,48,0.10)', color: foodColors.error };
   return { bg: 'rgba(37,93,222,0.10)', color: foodColors.badgeBlue };
 }
 
@@ -41,7 +38,7 @@ export default function HomeScreen() {
 
   const [stats, setStats] = useState<Stat[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
-  const [earnings, setEarnings] = useState({ totalKobo: 0, availableKobo: 0 });
+  const [earnings, setEarnings] = useState<EarningsSummary>(EMPTY_EARNINGS);
   const [storeStatus, setStoreStatus] = useState<'none' | 'pending' | 'published'>('published');
   const { accepting, busy: availabilityBusy, setAccepting: toggleAccepting } = useAvailability();
   const [loading, setLoading] = useState(true);
@@ -62,12 +59,10 @@ export default function HomeScreen() {
           .eq('vendor_id', vendor.id)
           .order('created_at', { ascending: false })
           .limit(50),
-        // ASSUMPTION: a ledger-backed view. Earnings must come from the ledger, not gross order totals.
-        supabase
-          .from('vendor_earnings')
-          .select('total_kobo, available_kobo')
-          .eq('vendor_id', vendor.id)
-          .maybeSingle(),
+        getVendorEarnings(vendor.id).catch((e) => {
+          console.warn('[home] earnings load failed', e);
+          return EMPTY_EARNINGS;
+        }),
         // ASSUMPTION: E-Chop only; ignored for E-Wash.
         supabase
           .from('stores')
@@ -77,21 +72,20 @@ export default function HomeScreen() {
       ]);
 
       const list = (ordersRes.data ?? []) as any[];
-      const count = (statuses: string[]) => list.filter((o) => statuses.includes(String(o.status))).length;
+      const count = (stages: VendorStage[]) => list.filter((o) => stages.includes(toStage(o.status))).length;
 
       setStats([
-        { label: 'New orders',         value: String(count(NEW_STATUSES)),      icon: 'bell',         color: foodColors.primary },
-        { label: 'In progress',        value: String(count(PROGRESS_STATUSES)), icon: 'clock',        color: foodColors.badgeBlue },
+        { label: 'New orders',         value: String(count(['new'])),        icon: 'bell',         color: foodColors.primary },
+        { label: 'In progress',        value: String(count(PROGRESS_STAGES)), icon: 'clock',        color: foodColors.badgeBlue },
         isWash
-          ? { label: 'Ready for dispatch', value: String(count(READY_STATUSES)), icon: 'truck',       color: forest }
-          : { label: 'Ready',              value: String(count(READY_STATUSES)), icon: 'package',     color: forest },
-        { label: 'Completed',          value: String(count(DONE_STATUSES)),     icon: 'check-circle', color: foodColors.success },
+          ? { label: 'Ready for dispatch', value: String(count(['ready'])),  icon: 'truck',        color: forest }
+          : { label: 'Ready',              value: String(count(['ready'])),  icon: 'package',      color: forest },
+        { label: 'Completed',          value: String(count(['delivered'])),  icon: 'check-circle', color: foodColors.success },
       ]);
 
       setRecent(list.slice(0, 3));
 
-      const e: any = earningsRes.data;
-      setEarnings({ totalKobo: Number(e?.total_kobo ?? 0), availableKobo: Number(e?.available_kobo ?? 0) });
+      setEarnings(earningsRes);
 
       const store: any = (storeRes.data ?? [])[0];
       setStoreStatus(!store ? 'none' : store.status === 'published' ? 'published' : 'pending');
@@ -189,9 +183,9 @@ export default function HomeScreen() {
               <View style={styles.earnRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.earnLabel}>Total earnings</Text>
-                  <Text style={styles.earnValue}>{formatNaira(Math.round(earnings.totalKobo / 100))}</Text>
+                  <Text style={styles.earnValue}>{formatKobo(earnings.earnedKobo)}</Text>
                   <Text style={styles.earnSub}>
-                    {formatNaira(Math.round(earnings.availableKobo / 100))} available to withdraw
+                    {formatKobo(earnings.availableKobo)} available to withdraw
                   </Text>
                 </View>
                 <Pressable
@@ -232,9 +226,9 @@ export default function HomeScreen() {
               </View>
             ) : (
               recent.map((o) => {
-                const status = String(o.status ?? '').toLowerCase();
-                const label = status.replace(/-/g, ' ');
-                const tone = statusTone(status);
+                const stage = toStage(o.status);
+                const label = FLOW_META[stage].shortLabel;
+                const tone = statusTone(stage);
                 const metaRef = o.metadata?.ref;
                 const ref = (metaRef && String(metaRef).trim())
                   ? String(metaRef).toUpperCase()
@@ -256,11 +250,11 @@ export default function HomeScreen() {
                     </View>
                     <View style={styles.orderRight}>
                       <Text style={styles.orderAmount}>
-                        {formatNaira(Math.round(Number(o.total_kobo ?? 0) / 100))}
+                        {formatKobo(Number(o.total_kobo ?? 0))}
                       </Text>
                       <View style={[styles.orderPill, { backgroundColor: tone.bg }]}>
                         <Text style={[styles.orderPillText, { color: tone.color }]} numberOfLines={1}>
-                          {label.charAt(0).toUpperCase() + label.slice(1)}
+                          {label}
                         </Text>
                       </View>
                     </View>

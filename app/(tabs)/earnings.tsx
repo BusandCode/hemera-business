@@ -11,8 +11,8 @@ import { foodColors } from '../../src/constants/foodColors';
 import { fonts } from '../../src/constants/typography';
 import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
-import { formatNaira } from '../../src/lib/vendor';
 import { supabase } from '../../src/lib/supabase';
+import { getVendorEarnings, formatKobo, EMPTY_EARNINGS, type EarningsSummary } from '../../src/lib/earnings';
 import { useAuth } from '../../src/context/AuthContext';
 
 type Payout = {
@@ -26,7 +26,7 @@ type Payout = {
 export default function EarningsScreen() {
   const router = useRouter();
   const { vendor } = useAuth();
-  const [totalKobo, setTotalKobo] = useState(0);
+  const [earnings, setEarnings] = useState<EarningsSummary>(EMPTY_EARNINGS);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -34,24 +34,18 @@ export default function EarningsScreen() {
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
     try {
-      const { data: orderRows } = await supabase
-        .from('orders')
-        .select('id, total_kobo, status')
-        .eq('vendor_id', vendor.id);
-
-      let total = 0;
-      for (const r of (orderRows ?? []) as any[]) {
-        total += Number(r.total_kobo ?? 0);
-      }
-      setTotalKobo(total);
-
-      const { data: payoutRows } = await supabase
-        .from('vendor_payouts')
-        .select('id, amount_kobo, status, created_at, reference')
-        .eq('vendor_id', vendor.id)
-        .order('created_at', { ascending: false });
-
+      const [summary, { data: payoutRows }] = await Promise.all([
+        getVendorEarnings(vendor.id),
+        supabase
+          .from('vendor_payouts')
+          .select('id, amount_kobo, status, created_at, reference')
+          .eq('vendor_id', vendor.id)
+          .order('created_at', { ascending: false }),
+      ]);
+      setEarnings(summary);
       setPayouts((payoutRows ?? []) as Payout[]);
+    } catch (e) {
+      console.warn('[earnings] load failed', e);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,8 +86,11 @@ export default function EarningsScreen() {
 
               <Text style={styles.heroLabel}>TOTAL EARNINGS</Text>
               <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatNaira(Math.round(totalKobo / 100))}
+                {formatKobo(earnings.earnedKobo)}
               </Text>
+              {/* <Text style={styles.heroNote}>
+                {formatKobo(earnings.availableKobo)} available to withdraw
+              </Text> */}
 
               <TouchableOpacity
                 style={styles.payoutBtn}
@@ -139,7 +136,7 @@ export default function EarningsScreen() {
                       <Text style={{ textTransform: 'capitalize' }}>{p.status}</Text>
                     </Text>
                   </View>
-                  <Text style={styles.payoutAmount}>{formatNaira(Math.round(p.amount_kobo / 100))}</Text>
+                  <Text style={styles.payoutAmount}>{formatKobo(p.amount_kobo)}</Text>
                 </View>
               ))
             )}
@@ -180,10 +177,10 @@ const styles = StyleSheet.create({
   liveText: { fontSize: ms(10.5), fontFamily: fonts.poppins.semiBold, color: '#fff' },
   heroLabel: { fontSize: ms(10.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.8, color: 'rgba(255,255,255,0.8)' },
   heroValue: { fontSize: ms(32), fontFamily: fonts.poppins.bold, color: '#fff', marginTop: ms(4) },
-  heroNote: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: 'rgba(255,255,255,0.75)', marginTop: ms(2), marginBottom: ms(20) },
+  heroNote: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: 'rgba(255,255,255,0.75)', marginTop: ms(2), marginBottom: ms(8) },
 
   payoutBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',marginTop: ms(10),
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',marginTop: ms(15),
     backgroundColor: '#fff', borderRadius: ms(14),
     paddingVertical: ms(14), paddingHorizontal: ms(16),
   },

@@ -14,14 +14,11 @@ import { ms } from '../src/utils/responsive';
 import { useAuth } from '../src/context/AuthContext';
 import { supabase } from '../src/lib/supabase';
 import { listMyBankAccounts, maskAccountNumber, type BankAccount } from '../src/lib/vendor';
+import { getVendorEarnings, formatKobo as formatNaira, EMPTY_EARNINGS, type EarningsSummary } from '../src/lib/earnings';
 import { VendorDialog, type VendorDialogConfig } from '../src/components/VendorDialog';
 
 const MIN_PAYOUT_KOBO = 500_00; // ₦500
 const QUICK_AMOUNTS = [5_000, 10_000, 20_000, 50_000];
-
-function formatNaira(kobo: number) {
-  return `₦${Math.round(kobo / 100).toLocaleString()}`;
-}
 
 function parseNaira(s: string) {
   const n = Number(s.replace(/[^0-9]/g, ''));
@@ -35,9 +32,8 @@ export default function RequestPayoutScreen() {
 
   const [banks, setBanks] = useState<BankAccount[]>([]);
   const [banksLoading, setBanksLoading] = useState(true);
-  const [earnedKobo, setEarnedKobo] = useState(0);
-  const [paidOutKobo, setPaidOutKobo] = useState(0);
-  const [pendingKobo, setPendingKobo] = useState(0);
+  const [earnings, setEarnings] = useState<EarningsSummary>(EMPTY_EARNINGS);
+  const { earnedKobo, paidOutKobo, pendingKobo, availableKobo } = earnings;
 
   const [amount, setAmount] = useState('');
   const [selectedBankId, setSelectedBankId] = useState<string | null>(null);
@@ -52,42 +48,15 @@ export default function RequestPayoutScreen() {
       const def = rows.find((b) => b.is_default) ?? rows[0];
       if (def) setSelectedBankId(def.id);
 
-      const { data: orderRows } = await supabase
-        .from('orders')
-        .select('total_kobo, status')
-        .eq('vendor_id', vendor.id);
-
-      let earned = 0;
-      for (const r of (orderRows ?? []) as any[]) {
-        const s = String(r.status ?? '').toLowerCase();
-        if (s === 'delivered' || s === 'completed') earned += Number(r.total_kobo ?? 0);
-      }
-      setEarnedKobo(earned);
-
-      const { data: payoutRows } = await supabase
-        .from('vendor_payouts')
-        .select('amount_kobo, status')
-        .eq('vendor_id', vendor.id);
-
-      let paid = 0, pending = 0;
-      for (const r of (payoutRows ?? []) as any[]) {
-        const s = String(r.status ?? '').toLowerCase();
-        if (s === 'paid') paid += Number(r.amount_kobo ?? 0);
-        else if (s === 'pending' || s === 'processing') pending += Number(r.amount_kobo ?? 0);
-      }
-      setPaidOutKobo(paid);
-      setPendingKobo(pending);
+      setEarnings(await getVendorEarnings(vendor.id));
+    } catch (e) {
+      console.warn('[payout] load failed', e);
     } finally {
       setBanksLoading(false);
     }
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
-
-  const availableKobo = useMemo(
-    () => Math.max(0, earnedKobo - paidOutKobo - pendingKobo),
-    [earnedKobo, paidOutKobo, pendingKobo]
-  );
 
   const amountKobo = parseNaira(amount) * 100;
   const selectedBank = banks.find((b) => b.id === selectedBankId) ?? null;
