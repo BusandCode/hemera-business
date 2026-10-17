@@ -27,8 +27,6 @@ export default function EarningsScreen() {
   const router = useRouter();
   const { vendor } = useAuth();
   const [totalKobo, setTotalKobo] = useState(0);
-  const [paidKobo, setPaidKobo] = useState(0);
-  const [pendingKobo, setPendingKobo] = useState(0);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -36,11 +34,10 @@ export default function EarningsScreen() {
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
     try {
-      const [{ data: orderRows }, { data: dismissedRows }] = await Promise.all([
-        supabase.from('orders').select('id, total_kobo, status').eq('vendor_id', vendor.id),
-        supabase.from('vendor_order_dismissals').select('order_id').eq('vendor_id', vendor.id),
-      ]);
-      const dismissedIds = new Set((dismissedRows ?? []).map((r: any) => r.order_id));
+      const { data: orderRows } = await supabase
+        .from('orders')
+        .select('id, total_kobo, status')
+        .eq('vendor_id', vendor.id);
 
       let total = 0;
       for (const r of (orderRows ?? []) as any[]) {
@@ -54,16 +51,7 @@ export default function EarningsScreen() {
         .eq('vendor_id', vendor.id)
         .order('created_at', { ascending: false });
 
-      const list = (payoutRows ?? []) as Payout[];
-      setPayouts(list);
-
-      let paid = 0, pending = 0;
-      for (const p of list) {
-        if (p.status === 'paid') paid += p.amount_kobo;
-        else if (p.status === 'pending' || p.status === 'processing') pending += p.amount_kobo;
-      }
-      setPaidKobo(paid);
-      setPendingKobo(pending);
+      setPayouts((payoutRows ?? []) as Payout[]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -83,58 +71,57 @@ export default function EarningsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <Text style={styles.title}>Earnings</Text>
-        <Text style={styles.subtitle}>Financial summary and payouts</Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>Earnings</Text>
+        </View>
 
         {loading ? (
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(40) }} />
         ) : (
           <>
-            <View style={styles.grid}>
-              <StatCard
-                label="TOTAL EARNINGS"
-                value={formatNaira(Math.round(totalKobo / 100))}
-                icon="bar-chart-2"
-                color={foodColors.primary}
-              />
-              <StatCard
-                label="PENDING SETTLEMENTS"
-                value={formatNaira(Math.round(pendingKobo / 100))}
-                icon="clock"
-                color={foodColors.badgeBlue}
-              />
-              <StatCard
-                label="COMPLETED SETTLEMENTS"
-                value={formatNaira(Math.round(paidKobo / 100))}
-                icon="check-circle"
-                color={foodColors.success}
-              />
-              <StatCard
-                label="ACTIVE DEBT"
-                value="₦0"
-                icon="x-circle"
-                color={foodColors.primary}
-              />
+            <View style={styles.heroCard}>
+              <View style={styles.heroTop}>
+                <View style={styles.heroIcon}>
+                  <Feather name="bar-chart-2" size={ms(18)} color="#fff" />
+                </View>
+                {/* <View style={styles.livePill}>
+                  <View style={styles.liveDot} />
+                  <Text style={styles.liveText}>Live</Text>
+                </View> */}
+              </View>
+
+              <Text style={styles.heroLabel}>TOTAL EARNINGS</Text>
+              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+                {formatNaira(Math.round(totalKobo / 100))}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.payoutBtn}
+                onPress={() => router.push('/request-payout' as any)}
+                activeOpacity={0.9}
+              >
+                {/* <Feather name="arrow-up-circle" size={ms(18)} color={foodColors.primary} /> */}
+                <Text style={styles.payoutBtnText}>Request payout</Text>
+                <Feather name="arrow-right" size={ms(16)} color={foodColors.primary} />
+              </TouchableOpacity>
             </View>
 
-            <Text style={styles.note}>Figures update automatically</Text>
-
-            <TouchableOpacity
-              style={styles.payoutBtn}
-              onPress={() => router.push('/request-payout' as any)}
-              activeOpacity={0.9}
-            >
-              <Feather name="arrow-up-circle" size={ms(18)} color="#fff" />
-              <Text style={styles.payoutBtnText}>Request payout</Text>
-              <Feather name="arrow-right" size={ms(16)} color="#fff" />
-            </TouchableOpacity>
-
-            <Text style={styles.sectionTitle}>Payout History</Text>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Payout History</Text>
+              {payouts.length > 0 && (
+                <Text style={styles.sectionCount}>
+                  {payouts.length} {payouts.length === 1 ? 'payout' : 'payouts'}
+                </Text>
+              )}
+            </View>
 
             {payouts.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Feather name="inbox" size={ms(20)} color={foodColors.textMuted} />
-                <Text style={styles.emptyText}>No payouts yet</Text>
+                <View style={styles.emptyIcon}>
+                  <Feather name="inbox" size={ms(22)} color={foodColors.textMuted} />
+                </View>
+                <Text style={styles.emptyTitle}>No payouts yet</Text>
+                <Text style={styles.emptyText}>Your payout requests will show up here.</Text>
               </View>
             ) : (
               payouts.map((p) => (
@@ -165,44 +152,62 @@ export default function EarningsScreen() {
   );
 }
 
-function StatCard({ label, value, icon, color }: {
-  label: string;
-  value: string;
-  icon: keyof typeof Feather.glyphMap;
-  color: string;
-}) {
-  return (
-    <View style={styles.statCard}>
-      <View style={[styles.statIcon, { backgroundColor: `${color}1a` }]}>
-        <Feather name={icon} size={ms(16)} color={color} />
-      </View>
-      <Text style={styles.statLabel}>{label}</Text>
-      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: foodColors.background },
   content: { paddingHorizontal: ms(20), paddingBottom: ms(24) },
+
+  header: { marginBottom: ms(18) },
   title: { fontSize: ms(22), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
-  subtitle: { fontSize: ms(12.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2), marginBottom: ms(20) },
+  subtitle: { fontSize: ms(12.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: ms(10) },
-  statCard: {
-    width: '48.5%', backgroundColor: foodColors.surface, borderRadius: ms(16),
-    padding: ms(14), borderWidth: 1, borderColor: foodColors.border,
+  heroCard: {
+    backgroundColor: foodColors.primary, borderRadius: ms(22),
+    padding: ms(20),
+    shadowColor: foodColors.primary, shadowOpacity: 0.25,
+    shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 5,
   },
-  statIcon: { width: ms(32), height: ms(32), borderRadius: ms(10), alignItems: 'center', justifyContent: 'center', marginBottom: ms(10) },
-  statLabel: { fontSize: ms(9.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.4, color: foodColors.textMuted, marginBottom: ms(4) },
-  statValue: { fontSize: ms(18), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: ms(18) },
+  heroIcon: {
+    width: ms(38), height: ms(38), borderRadius: ms(12),
+    backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center',
+  },
+  livePill: {
+    flexDirection: 'row', alignItems: 'center', gap: ms(6),
+    backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: ms(20),
+    paddingHorizontal: ms(10), paddingVertical: ms(5),
+  },
+  liveDot: { width: ms(6), height: ms(6), borderRadius: ms(3), backgroundColor: '#fff' },
+  liveText: { fontSize: ms(10.5), fontFamily: fonts.poppins.semiBold, color: '#fff' },
+  heroLabel: { fontSize: ms(10.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.8, color: 'rgba(255,255,255,0.8)' },
+  heroValue: { fontSize: ms(32), fontFamily: fonts.poppins.bold, color: '#fff', marginTop: ms(4) },
+  heroNote: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: 'rgba(255,255,255,0.75)', marginTop: ms(2), marginBottom: ms(20) },
 
-  note: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textMuted, marginTop: ms(12) },
+  payoutBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',marginTop: ms(10),
+    backgroundColor: '#fff', borderRadius: ms(14),
+    paddingVertical: ms(14), paddingHorizontal: ms(16),
+  },
+  payoutBtnText: { flex: 1, textAlign: 'center', fontSize: ms(14), fontFamily: fonts.poppins.bold, color: foodColors.primary },
 
-  sectionTitle: { fontSize: ms(18), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary, marginTop: ms(24), marginBottom: ms(12) },
+  sectionHeader: {
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
+    marginTop: ms(28), marginBottom: ms(12),
+  },
+  sectionTitle: { fontSize: ms(18), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
+  sectionCount: { fontSize: ms(12), fontFamily: fonts.poppins.regular, color: foodColors.textMuted },
 
-  emptyCard: { flexDirection: 'row', alignItems: 'center', gap: ms(10), backgroundColor: foodColors.surface, borderRadius: ms(14), padding: ms(18) },
-  emptyText: { fontSize: ms(13), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary },
+  emptyCard: {
+    alignItems: 'center', backgroundColor: foodColors.surface, borderRadius: ms(18),
+    paddingVertical: ms(28), paddingHorizontal: ms(20),
+    borderWidth: 1, borderColor: foodColors.border,
+  },
+  emptyIcon: {
+    width: ms(48), height: ms(48), borderRadius: ms(24),
+    backgroundColor: foodColors.background, alignItems: 'center', justifyContent: 'center',
+    marginBottom: ms(12),
+  },
+  emptyTitle: { fontSize: ms(14), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
+  emptyText: { fontSize: ms(12), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2), textAlign: 'center' },
 
   payoutRow: {
     flexDirection: 'row', alignItems: 'center', gap: ms(12),
@@ -214,16 +219,6 @@ const styles = StyleSheet.create({
   payoutTitle: { fontSize: ms(13.5), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
   payoutSub: { fontSize: ms(11), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2) },
   payoutAmount: { fontSize: ms(13.5), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
-
-  payoutBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: foodColors.primary, borderRadius: ms(16),
-    paddingVertical: ms(15), paddingHorizontal: ms(18),
-    marginTop: ms(16),
-    shadowColor: foodColors.primary, shadowOpacity: 0.25,
-    shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4,
-  },
-  payoutBtnText: { flex: 1, textAlign: 'center', fontSize: ms(14), fontFamily: fonts.poppins.bold, color: '#fff' },
 
   bottomSpacer: { height: ms(20) },
 });
