@@ -8,7 +8,7 @@ import { fonts } from '../src/constants/typography';
 import { ms } from '../src/utils/responsive';
 
 const WHATSAPP = 'https://wa.me/2348000000000';
-const EMAIL = 'mailto:support@gethemera.app';
+const EMAIL = 'mailto:hemerasupport@gmail.com';
 
 export default function ContactSupportScreen() {
   const router = useRouter();
@@ -62,7 +62,7 @@ export default function ContactSupportScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.optionTitle}>Email</Text>
-            <Text style={styles.optionSub}>support@gethemera.app</Text>
+            <Text style={styles.optionSub}>hemerasupport@gmail.com</Text>
           </View>
           <Feather name="chevron-right" size={ms(18)} color={foodColors.textMuted} />
         </TouchableOpacity>

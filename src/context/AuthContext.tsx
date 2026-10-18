@@ -7,9 +7,75 @@ import {
   ReactNode,
 } from 'react';
 import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthError, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { getMyVendor, type Vendor, type CreateVendorInput, createVendor } from '../lib/vendor';
+
+// Registration details are saved on the device until the account has a session.
+// With email confirmation ON, signUp returns no session, so the vendor row can
+// only be created after the OTP is verified. Saving to storage also survives an
+// app restart between "Submit Application" and entering the code.
+const PENDING_VENDOR_KEY = 'hemera.vendor.pendingRegistration';
+type PendingVendor = { email: string; input: CreateVendorInput };
+
+async function savePendingVendor(p: PendingVendor) {
+  await AsyncStorage.setItem(PENDING_VENDOR_KEY, JSON.stringify(p)).catch(() => {});
+}
+async function readPendingVendor(): Promise<PendingVendor | null> {
+  try {
+    const raw = await AsyncStorage.getItem(PENDING_VENDOR_KEY);
+    return raw ? (JSON.parse(raw) as PendingVendor) : null;
+  } catch {
+    return null;
+  }
+}
+async function clearPendingVendor() {
+  await AsyncStorage.removeItem(PENDING_VENDOR_KEY).catch(() => {});
+}
+
+type VendorLoadResult = { vendor: Vendor | null; error: string | null };
+
+async function loadOrCreateVendorOnce(sessionEmail: string | undefined): Promise<VendorLoadResult> {
+  const existing = await getMyVendor();
+  if (existing) {
+    await clearPendingVendor();
+    return { vendor: existing, error: null };
+  }
+  const pending = await readPendingVendor();
+  if (!pending || !sessionEmail || pending.email !== sessionEmail.trim().toLowerCase()) {
+    console.log('[Auth] no vendor row and no saved registration for', sessionEmail);
+    return { vendor: null, error: null };
+  }
+  try {
+    console.log('[Auth] creating vendor row for', sessionEmail);
+    const created = await createVendor(pending.input);
+    await clearPendingVendor();
+    return { vendor: created, error: null };
+  } catch (e: any) {
+    console.warn('[Auth] createVendor failed:', e?.message ?? e);
+    // Another path may have created it at the same moment.
+    const again = await getMyVendor().catch(() => null);
+    return { vendor: again, error: again ? null : String(e?.message ?? 'Unknown error') };
+  }
+}
+
+// Session listeners, the vendor loader and verifyOtp can all ask at once.
+// Share one in-flight call so the vendor row is never inserted twice.
+let inflightVendorLoad: Promise<VendorLoadResult> | null = null;
+function loadOrCreateVendorDetailed(sessionEmail: string | undefined): Promise<VendorLoadResult> {
+  if (!inflightVendorLoad) {
+    inflightVendorLoad = loadOrCreateVendorOnce(sessionEmail).finally(() => {
+      inflightVendorLoad = null;
+    });
+  }
+  return inflightVendorLoad;
+}
+
+/** Load the vendor row; if there is none yet but this device has a pending registration for this email, create it. */
+async function loadOrCreateVendor(sessionEmail: string | undefined): Promise<Vendor | null> {
+  return (await loadOrCreateVendorDetailed(sessionEmail)).vendor;
+}
 
 type RegisterDetails = {
   email: string;
@@ -102,7 +168,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setVendorLoading(true);
     (async () => {
       try {
-        const v = await getMyVendor();
+        const v = await loadOrCreateVendor(session.user.email);
         if (!cancelled) setVendor(v);
       } catch (e) {
         console.warn('[Auth] could not load vendor row:', e);
@@ -137,47 +203,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(data.session);
   };
 
-  const signUp = async ({ email, password, fullName, ...vendorInput }: RegisterDetails) => {
+  const signUp = async ({ email, password, fullName, applicantName, ...vendorInput }: RegisterDetails) => {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Save BEFORE calling signUp: Supabase can fire SIGNED_IN (and so the vendor
+    // loader above) before signUp() resolves.
+    await savePendingVendor({
+      email: normalizedEmail,
+      input: {
+        businessName: vendorInput.businessName,
+        category: vendorInput.category,
+        businessPhone: vendorInput.businessPhone,
+        businessEmail: vendorInput.businessEmail,
+        address: vendorInput.address,
+        state: vendorInput.state,
+        lga: vendorInput.lga,
+        applicantName: applicantName ?? fullName,
+      },
+    });
+
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       password,
       options: { data: { full_name: fullName, role: 'vendor', business_name: vendorInput.businessName, category: vendorInput.category } },
     });
-    if (error) throw error;
+    if (error) {
+      await clearPendingVendor();
+      throw error;
+    }
 
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      await clearPendingVendor();
       const err = new Error('User already registered') as Error & { code?: string };
       err.code = 'user_already_exists';
       throw err;
     }
 
+    // With a session, the vendor loader creates the row now.
+    // Without one (email confirmation ON), it runs after verifyOtp.
     setSession(data.session);
-
-    // Create the vendor row immediately, whether or not the session exists yet.
-    // With email confirmation ON, data.session is null but data.user.id is valid;
-    // we still need the vendor row so the admin can approve the application.
-    if (data.user?.id) {
-      try {
-        await createVendor({
-          businessName: vendorInput.businessName,
-          category: vendorInput.category,
-          businessPhone: vendorInput.businessPhone,
-          businessEmail: vendorInput.businessEmail,
-          address: vendorInput.address,
-          state: vendorInput.state,
-          lga: vendorInput.lga,
-          applicantName: applicantName ?? fullName,
-        });
-      } catch (e) {
-        console.warn('[Auth] createVendor failed:', e);
-      }
-
-      if (data.session) {
-        const v = await getMyVendor();
-        setVendor(v);
-      }
-    }
-
     return !!data.session;
   };
 
@@ -193,6 +257,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       err.code = 'otp_expired';
       throw err;
     }
+
+    // The email is verified and Supabase now holds the session, so create the
+    // business profile here and report any failure on the OTP screen instead
+    // of silently sending the user back to Register.
+    const { vendor: v, error: vendorError } = await loadOrCreateVendorDetailed(data.session.user.email);
+    if (!v) {
+      setSession(data.session);
+      throw new Error(
+        vendorError
+          ? `Your email is verified, but we couldn't create your business profile: ${vendorError}`
+          : 'Your email is verified, but your registration details were not found on this device. Please fill the form again.'
+      );
+    }
+    setVendor(v);
     setSession(data.session);
   };
 
@@ -218,7 +296,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!session) return;
     setVendorLoading(true);
     try {
-      const v = await getMyVendor();
+      const v = await loadOrCreateVendor(session.user.email);
       setVendor(v);
     } finally {
       setVendorLoading(false);

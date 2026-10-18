@@ -10,6 +10,7 @@ import { foodColors } from '../../src/constants/foodColors';
 import { fonts } from '../../src/constants/typography';
 import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
+import { StoreHomeCard } from '../../src/components/store/StoreHomeCard';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAvailability } from '../../src/context/AvailabilityContext';
 import { supabase } from '../../src/lib/supabase';
@@ -39,7 +40,6 @@ export default function HomeScreen() {
   const [stats, setStats] = useState<Stat[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
   const [earnings, setEarnings] = useState<EarningsSummary>(EMPTY_EARNINGS);
-  const [storeStatus, setStoreStatus] = useState<'none' | 'pending' | 'published'>('published');
   const { accepting, busy: availabilityBusy, setAccepting: toggleAccepting } = useAvailability();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -47,12 +47,11 @@ export default function HomeScreen() {
   // ASSUMPTION: adjust to however the business category is stored on `vendor`.
   const category = String((vendor as any)?.business_category ?? (vendor as any)?.category ?? '').toLowerCase();
   const isWash = category.includes('wash');
-  const needsStore = !isWash && storeStatus !== 'published';
 
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
     try {
-      const [ordersRes, earningsRes, storeRes] = await Promise.all([
+      const [ordersRes, earningsRes] = await Promise.all([
         supabase
           .from('orders')
           .select('id, status, total_kobo, metadata, created_at')
@@ -63,12 +62,6 @@ export default function HomeScreen() {
           console.warn('[home] earnings load failed', e);
           return EMPTY_EARNINGS;
         }),
-        // ASSUMPTION: E-Chop only; ignored for E-Wash.
-        supabase
-          .from('stores')
-          .select('id, status')
-          .eq('vendor_id', vendor.id)
-          .limit(1),
       ]);
 
       const list = (ordersRes.data ?? []) as any[];
@@ -87,8 +80,6 @@ export default function HomeScreen() {
 
       setEarnings(earningsRes);
 
-      const store: any = (storeRes.data ?? [])[0];
-      setStoreStatus(!store ? 'none' : store.status === 'published' ? 'published' : 'pending');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -126,33 +117,8 @@ export default function HomeScreen() {
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(40) }} />
         ) : (
           <>
-            {/* E-Chop onboarding: primary action until the store is published */}
-            {needsStore && (
-              <View style={styles.setupCard}>
-                <View style={styles.setupGlow} />
-                <View style={styles.setupTop}>
-                  <View style={styles.setupIcon}>
-                    <Feather name="shopping-bag" size={ms(20)} color="#fff" />
-                  </View>
-                  <View style={styles.setupBadge}>
-                    <Text style={styles.setupBadgeText}>
-                      {storeStatus === 'pending' ? 'Pending approval' : 'Not set up'}
-                    </Text>
-                  </View>
-                </View>
-                <Text style={styles.setupTitle}>Set up your store</Text>
-                <Text style={styles.setupText}>
-                  Create your store to start listing products and receiving customer orders on Hemera eShop.
-                </Text>
-                <Pressable
-                  style={({ pressed }) => [styles.setupBtn, pressed && { opacity: 0.9 }]}
-                  onPress={() => router.push('/services' as any)}
-                >
-                  <Text style={styles.setupBtnText}>Create store</Text>
-                  <Feather name="arrow-right" size={ms(16)} color="#fff" />
-                </Pressable>
-              </View>
-            )}
+            {/* E-Chop: store status (create → review → approved carousel) */}
+            {!isWash && vendor?.status === 'active' && <StoreHomeCard vendorId={vendor?.id} />}
 
             {/* E-Wash availability */}
             {isWash && (
@@ -202,10 +168,10 @@ export default function HomeScreen() {
               {stats.map((s) => (
                 <View key={s.label} style={styles.statCard}>
                   <View style={[styles.statIcon, { backgroundColor: `${s.color}1a` }]}>
-                    <Feather name={s.icon} size={ms(16)} color={s.color} />
+                    <Feather name={s.icon} size={ms(14)} color={s.color} />
                   </View>
-                  <Text style={styles.statValue}>{s.value}</Text>
-                  <Text style={styles.statLabel}>{s.label}</Text>
+                  <Text style={styles.statValue} numberOfLines={1}>{s.value}</Text>
+                  <Text style={styles.statLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>{s.label}</Text>
                 </View>
               ))}
             </View>
@@ -312,11 +278,13 @@ const styles = StyleSheet.create({
   earnBtn: { height: ms(38), paddingHorizontal: ms(16), borderRadius: ms(12), backgroundColor: foodColors.primary, flexDirection: 'row', alignItems: 'center', gap: ms(6) },
   earnBtnText: { fontSize: ms(11.5), fontFamily: fonts.poppins.semiBold, color: '#fff' },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: ms(10) },
-  statCard: { width: '48.5%', backgroundColor: foodColors.surface, borderRadius: ms(18), padding: ms(14), borderWidth: 1, borderColor: foodColors.border },
-  statIcon: { width: ms(32), height: ms(32), borderRadius: ms(10), alignItems: 'center', justifyContent: 'center', marginBottom: ms(10) },
-  statValue: { fontSize: ms(18), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
-  statLabel: { fontSize: ms(10.5), fontFamily: fonts.poppins.regular, color: SOFT_TEXT, marginTop: ms(1) },
+  // Two cards per row on every phone: the space between them comes from space-between,
+  // not a fixed gap, so 2 × 48% always fits (a % width plus a fixed gap can overflow on Android).
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ms(10) },
+  statCard: { width: '48%', minWidth: 0, backgroundColor: foodColors.surface, borderRadius: ms(16), padding: ms(12), borderWidth: 1, borderColor: foodColors.border },
+  statIcon: { width: ms(28), height: ms(28), borderRadius: ms(9), alignItems: 'center', justifyContent: 'center', marginBottom: ms(8) },
+  statValue: { fontSize: ms(16), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
+  statLabel: { fontSize: ms(10), fontFamily: fonts.poppins.regular, color: SOFT_TEXT, marginTop: ms(1) },
 
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: ms(26), marginBottom: ms(12) },
   sectionTitle: { fontSize: ms(15), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },

@@ -83,20 +83,8 @@ export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
 
   if (error) throw new Error(error.message);
 
-  // Also create an application row so admin sees this under Partner requests.
-  await supabase.from('vendor_applications').insert({
-    type: input.category,
-    applicant_name: input.applicantName?.trim() || input.businessName.trim(),
-    email: (input.businessEmail ?? session.user.email ?? '').trim().toLowerCase(),
-    phone: input.businessPhone?.trim() || '',
-    store_name: input.businessName.trim(),
-    store_description: '',
-    address: input.address?.trim() || '',
-    state: input.state?.trim() || '',
-    lga: input.lga?.trim() || '',
-    status: 'review',
-  });
-
+  // Admin "Partner requests" reads pending rows straight from `vendors`,
+  // so no separate application row is needed.
   return data as Vendor;
 }
 

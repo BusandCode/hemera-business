@@ -86,12 +86,23 @@ export default function NotificationsScreen() {
           </View>
         ) : (
           rows.map((n) => (
-            <View key={n.id} style={styles.row}>
+            <TouchableOpacity
+              key={n.id}
+              style={[styles.row, !n.read_at && styles.rowUnread]}
+              activeOpacity={0.85}
+              onPress={() => {
+                // Show it as read right away; the detail screen saves it.
+                if (!n.read_at) {
+                  setRows((prev) => prev.map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)));
+                }
+                router.push({ pathname: '/notification-details', params: { id: n.id } } as any);
+              }}
+            >
               <View style={[styles.icon, { backgroundColor: 'rgba(226,58,46,0.10)' }]}>
                 <Feather name={iconFor(n.kind) as any} size={ms(16)} color={foodColors.primary} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.title} numberOfLines={1}>{n.title}</Text>
+                <Text style={[styles.title, !n.read_at && styles.titleUnread]} numberOfLines={1}>{n.title}</Text>
                 <Text style={styles.body} numberOfLines={2}>{n.body}</Text>
                 <Text style={styles.date}>
                   {new Date(n.created_at).toLocaleString('en-GB', {
@@ -99,8 +110,11 @@ export default function NotificationsScreen() {
                   })}
                 </Text>
               </View>
-              {!n.read_at && <View style={styles.unreadDot} />}
-            </View>
+              <View style={styles.rowRight}>
+                {!n.read_at && <View style={styles.unreadDot} />}
+                <Feather name="chevron-right" size={ms(16)} color={foodColors.textMuted} />
+              </View>
+            </TouchableOpacity>
           ))
         )}
       </ScrollView>
@@ -138,5 +152,8 @@ const styles = StyleSheet.create({
   title: { fontSize: ms(13.5), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
   body: { fontSize: ms(11.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(3), lineHeight: ms(16) },
   date: { fontSize: ms(10.5), fontFamily: fonts.poppins.regular, color: foodColors.textMuted, marginTop: ms(6) },
-  unreadDot: { width: ms(8), height: ms(8), borderRadius: ms(4), backgroundColor: foodColors.primary, marginTop: ms(4) },
+  rowUnread: { borderColor: 'rgba(226,58,46,0.25)' },
+  titleUnread: { fontFamily: fonts.poppins.bold },
+  rowRight: { alignItems: 'center', justifyContent: 'center', gap: ms(10), alignSelf: 'stretch' },
+  unreadDot: { width: ms(8), height: ms(8), borderRadius: ms(4), backgroundColor: foodColors.primary },
 });

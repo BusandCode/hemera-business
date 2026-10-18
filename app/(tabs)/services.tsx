@@ -151,7 +151,7 @@ export default function ServicesScreen() {
               </View>
               <View style={styles.actionInfo}>
                 <Text style={styles.actionTitle}>Store management</Text>
-                <Text style={styles.actionSub}>Logo, description, hours, address</Text>
+                <Text style={styles.actionSub}>Status, description, opening hours, address</Text>
               </View>
               <View style={styles.chevron}>
                 <Feather name="chevron-right" size={ms(16)} color={SOFT_TEXT} />
@@ -178,7 +178,7 @@ export default function ServicesScreen() {
             <View style={styles.infoCard}>
               <Feather name="info" size={ms(14)} color={foodColors.badgeBlue} />
               <Text style={styles.infoText}>
-                E-Chop orders are sent only to your published store. Create and publish your store before adding products.
+                Every new store is reviewed by Hemera. Once your store is approved you can add products and receive E-Chop orders.
               </Text>
             </View>
           </>

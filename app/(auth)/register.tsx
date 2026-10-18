@@ -207,6 +207,27 @@ export default function RegisterScreen() {
     setError('');
   };
 
+  const goToApp = () => {
+    setApprovalOpen(false);
+    router.replace('/(tabs)' as any);
+  };
+
+  // Rendered on BOTH steps: it opens after a successful OTP verify, while the
+  // OTP step is still on screen.
+  const approvalDialog = (
+    <VendorDialog
+      visible={approvalOpen}
+      config={{
+        tone: 'info',
+        title: 'Waiting for approval',
+        message: 'Your business account has been created. Hemera will review it and notify you once you are approved — you can start accepting orders right after.',
+        primaryLabel: 'Okay',
+        onPrimary: goToApp,
+      }}
+      onClose={goToApp}
+    />
+  );
+
   if (step === 'otp') {
     return (
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -273,6 +294,7 @@ export default function RegisterScreen() {
             <Text style={styles.switchText}>Change details</Text>
           </TouchableOpacity>
         </ScrollView>
+        {approvalDialog}
       </KeyboardAvoidingView>
     );
   }
@@ -497,17 +519,7 @@ export default function RegisterScreen() {
         onClose={() => setPrivacyOpen(false)}
       />
 
-      <VendorDialog
-        visible={approvalOpen}
-        config={{
-          tone: 'info',
-          title: 'Waiting for approval',
-          message: 'Your business account has been created. Hemera will review it and notify you once you are approved — you can start accepting orders right after.',
-          primaryLabel: 'Okay',
-          onPrimary: () => { setApprovalOpen(false); router.replace('/(tabs)' as any); },
-        }}
-        onClose={() => { setApprovalOpen(false); router.replace('/(tabs)' as any); }}
-      />
+      {approvalDialog}
     </KeyboardAvoidingView>
   );
 }
@@ -627,6 +639,14 @@ const styles = StyleSheet.create({
     color: foodColors.textPrimary,
     marginTop: ms(18),
     marginBottom: ms(10),
+  },
+
+  field: { marginTop: ms(4) },
+  label: {
+    fontSize: ms(12),
+    fontFamily: fonts.poppins.semiBold,
+    color: foodColors.textSecondary,
+    marginBottom: ms(6),
   },
 
   categoryRow: { flexDirection: 'row', gap: ms(12) },

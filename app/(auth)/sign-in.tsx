@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   logoDot: { width: ms(10), height: ms(10), borderRadius: ms(5), backgroundColor: foodColors.primary },
   brand: { fontSize: ms(11), fontFamily: fonts.poppins.bold, letterSpacing: 2, color: foodColors.primary },
 
-  title: { fontSize: ms(30), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary, lineHeight: ms(36), marginBottom: ms(6) },
+  title: { fontSize: ms(25), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary, lineHeight: ms(36), marginBottom: ms(6) },
   subtitle: { fontSize: ms(13.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, lineHeight: ms(19), marginBottom: ms(28) },
 
   label: { fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: foodColors.textSecondary, marginBottom: ms(6), marginTop: ms(14) },

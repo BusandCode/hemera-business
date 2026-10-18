@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
-  RefreshControl,
+  RefreshControl, Image,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -22,6 +22,8 @@ type Product = {
   price_kobo: number;
   in_stock: boolean;
   category: string | null;
+  image_url: string | null;
+  eta_minutes: number | null;
 };
 
 export default function ProductsScreen() {
@@ -29,6 +31,7 @@ export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
   const { vendor } = useAuth();
   const [storeId, setStoreId] = useState<string | null>(null);
+  const [storeStatus, setStoreStatus] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,14 +40,16 @@ export default function ProductsScreen() {
     if (!vendor) { setLoading(false); return; }
     const { data: store } = await supabase
       .from('stores')
-      .select('id')
+      .select('id, status')
       .eq('vendor_id', vendor.id)
+      .is('deleted_at', null)
       .maybeSingle();
-    if (!store) { setStoreId(null); setProducts([]); setLoading(false); setRefreshing(false); return; }
+    if (!store) { setStoreId(null); setStoreStatus(null); setProducts([]); setLoading(false); setRefreshing(false); return; }
     setStoreId(store.id);
+    setStoreStatus(store.status);
     const { data } = await supabase
       .from('products')
-      .select('id, store_id, name, price_kobo, in_stock, category')
+      .select('id, store_id, name, price_kobo, in_stock, category, image_url, eta_minutes')
       .eq('store_id', store.id)
       .order('created_at', { ascending: false });
     setProducts((data ?? []) as Product[]);
@@ -54,6 +59,7 @@ export default function ProductsScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const onRefresh = () => { setRefreshing(true); load(); };
+  const canEdit = !!storeId && storeStatus === 'approved';
 
   return (
     <View style={styles.container}>
@@ -66,10 +72,10 @@ export default function ProductsScreen() {
         <Text style={styles.headerTitle}>Products</Text>
         <TouchableOpacity
           style={styles.addBtn}
-          onPress={() => storeId && router.push({ pathname: '/products/new', params: { storeId } } as any)}
-          disabled={!storeId}
+          onPress={() => canEdit && router.push({ pathname: '/products/new', params: { storeId } } as any)}
+          disabled={!canEdit}
         >
-          <Feather name="plus" size={ms(18)} color={foodColors.primary} />
+          <Feather name="plus" size={ms(18)} color={canEdit ? foodColors.primary : foodColors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -78,6 +84,18 @@ export default function ProductsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {!loading && storeId && !canEdit && (
+          <View style={styles.lockCard}>
+            <Feather name="lock" size={ms(15)} color="#B45309" />
+            <Text style={styles.lockText}>
+              {storeStatus === 'rejected'
+                ? 'Your store was not approved. Fix it and resubmit before adding products.'
+                : storeStatus === 'suspended'
+                  ? 'Your store is suspended. Contact Hemera support.'
+                  : 'Your store is awaiting approval. You can add products once Hemera approves it.'}
+            </Text>
+          </View>
+        )}
         {loading ? (
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(30) }} />
         ) : !storeId ? (
@@ -95,8 +113,9 @@ export default function ProductsScreen() {
             <Text style={styles.emptyTitle}>No products yet</Text>
             <Text style={styles.emptyText}>Add your first product so customers can order it.</Text>
             <TouchableOpacity
-              style={styles.emptyBtn}
-              onPress={() => router.push({ pathname: '/products/new', params: { storeId } } as any)}
+              style={[styles.emptyBtn, !canEdit && { opacity: 0.5 }]}
+              onPress={() => canEdit && router.push({ pathname: '/products/new', params: { storeId } } as any)}
+              disabled={!canEdit}
               activeOpacity={0.85}
             >
               <Text style={styles.emptyBtnText}>Add product</Text>
@@ -108,15 +127,19 @@ export default function ProductsScreen() {
               key={p.id}
               style={styles.row}
               activeOpacity={0.85}
-              onPress={() => router.push({ pathname: '/products/new', params: { storeId, productId: p.id } } as any)}
+              onPress={() => canEdit && router.push({ pathname: '/products/new', params: { storeId, productId: p.id } } as any)}
             >
-              <View style={[styles.rowIcon, p.in_stock ? styles.rowIconIn : styles.rowIconOut]}>
-                <Feather name={p.in_stock ? 'check' : 'x'} size={ms(14)} color={p.in_stock ? foodColors.success : foodColors.textMuted} />
-              </View>
+              {p.image_url ? (
+                <Image source={{ uri: p.image_url }} style={[styles.rowThumb, !p.in_stock && styles.rowThumbOut]} />
+              ) : (
+                <View style={[styles.rowIcon, p.in_stock ? styles.rowIconIn : styles.rowIconOut]}>
+                  <Feather name={p.in_stock ? 'check' : 'x'} size={ms(14)} color={p.in_stock ? foodColors.success : foodColors.textMuted} />
+                </View>
+              )}
               <View style={styles.rowBody}>
                 <Text style={styles.rowName} numberOfLines={1}>{p.name}</Text>
                 <Text style={styles.rowMeta} numberOfLines={1}>
-                  {p.category ?? 'Uncategorised'} · {p.in_stock ? 'In stock' : 'Out of stock'}
+                  {p.category ?? 'Uncategorised'}{p.eta_minutes ? ` · ${p.eta_minutes} min` : ''} · {p.in_stock ? 'In stock' : 'Out of stock · hidden from customers'}
                 </Text>
               </View>
               <Text style={styles.rowPrice}>{formatNaira(Math.round(p.price_kobo / 100))}</Text>
@@ -129,6 +152,10 @@ export default function ProductsScreen() {
 }
 
 const styles = StyleSheet.create({
+  lockCard: { flexDirection: 'row', gap: ms(8), alignItems: 'flex-start', backgroundColor: 'rgba(245,158,11,0.12)', borderRadius: ms(12), padding: ms(12), marginBottom: ms(12) },
+  lockText: { flex: 1, fontSize: ms(11.5), lineHeight: ms(17), fontFamily: fonts.poppins.regular, color: '#B45309' },
+  rowThumb: { width: ms(40), height: ms(40), borderRadius: ms(10), backgroundColor: foodColors.border },
+  rowThumbOut: { opacity: 0.45 },
   container: { flex: 1, backgroundColor: foodColors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
