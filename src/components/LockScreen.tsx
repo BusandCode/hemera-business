@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator,
-  Animated, Platform, KeyboardAvoidingView, Keyboard, ScrollView, useWindowDimensions,
-  Image,
+  View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Animated, Platform, KeyboardAvoidingView, Keyboard, useWindowDimensions, Image,
 } from 'react-native';
+import { KeyboardAwareScrollView as ScrollView } from './KeyboardAwareScrollView';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -191,7 +190,7 @@ export function LockScreen({ onUnlock, onForgotPin, onSwitchAccount, hasPin }: P
 
   return (
     <View style={styles.container}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Animated.View style={[styles.fill, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
           <ScrollView
             style={styles.scroll}

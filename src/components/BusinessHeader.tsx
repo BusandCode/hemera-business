@@ -6,6 +6,7 @@ import { foodColors } from '../constants/foodColors';
 import { fonts } from '../constants/typography';
 import { ms } from '../utils/responsive';
 import { useAuth } from '../context/AuthContext';
+import { UnreadDot } from './UnreadDot';
 
 type Props = {
   showBack?: boolean;
@@ -48,6 +49,7 @@ export function BusinessHeader({ showBack = false }: Props) {
         <View style={styles.actions}>
           <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/notifications' as any)}>
             <Feather name="bell" size={ms(18)} color={foodColors.textPrimary} />
+            <UnreadDot />
           </TouchableOpacity>
         </View>
       </View>

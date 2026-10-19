@@ -213,7 +213,7 @@ export default function LiveChatScreen() {
   const canSend = !sending && (draft.trim().length > 0 || !!pendingImage);
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={0}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding" keyboardVerticalOffset={0}>
       <StatusBar style="dark" />
 
       <View style={[styles.header, { paddingTop: insets.top + ms(8) }]}>

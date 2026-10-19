@@ -25,17 +25,18 @@ const PENDING_PAYOUT_STATUSES = ['pending', 'processing'];
 
 export async function getVendorEarnings(vendorId: string): Promise<EarningsSummary> {
   const [ordersRes, payoutsRes] = await Promise.all([
-    supabase.from('orders').select('total_kobo, status').eq('vendor_id', vendorId),
+    supabase.from('orders').select('total_kobo, payout_kobo, status').eq('vendor_id', vendorId),
     supabase.from('vendor_payouts').select('amount_kobo, status').eq('vendor_id', vendorId),
   ]);
   if (ordersRes.error) throw new Error(ordersRes.error.message);
   if (payoutsRes.error) throw new Error(payoutsRes.error.message);
 
   let earnedKobo = 0;
-  for (const o of (ordersRes.data ?? []) as { total_kobo: number | null; status: string | null }[]) {
+  for (const o of (ordersRes.data ?? []) as { total_kobo: number | null; payout_kobo?: number | null; status: string | null }[]) {
     // Only finished orders count. Uses the same status aliases as the order timeline,
     // so 'completed' and 'delivered' are treated alike and cancelled orders never count.
-    if (toStage(o.status) === 'delivered') earnedKobo += Number(o.total_kobo ?? 0);
+    // What you are owed for the order (your food minus Hemera's commission); older orders: the order total.
+    if (toStage(o.status) === 'delivered') earnedKobo += Number(o.payout_kobo ?? o.total_kobo ?? 0);
   }
 
   let paidOutKobo = 0;

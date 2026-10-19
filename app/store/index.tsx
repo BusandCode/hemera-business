@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity,
-  ActivityIndicator, Platform, RefreshControl, KeyboardAvoidingView, Image,
+  View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform, RefreshControl, KeyboardAvoidingView, Image,
 } from 'react-native';
+import { KeyboardAwareScrollView as ScrollView } from '../../src/components/KeyboardAwareScrollView';
 import * as ImagePicker from 'expo-image-picker';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -210,7 +210,7 @@ export default function StoreScreen() {
   const title = mode === 'form' ? (store ? 'Edit store' : 'Create your store') : 'My store';
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <StatusBar style="dark" />
 
       <View style={[styles.header, { paddingTop: insets.top + ms(8) }]}>

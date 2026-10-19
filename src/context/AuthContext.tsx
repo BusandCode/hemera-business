@@ -10,6 +10,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthError, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { unregisterPartnerPush } from '../lib/pushNotifications';
 import { getMyVendor, type Vendor, type CreateVendorInput, createVendor } from '../lib/vendor';
 
 // Registration details are saved on the device until the account has a session.
@@ -283,6 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    await unregisterPartnerPush();   // this phone stops getting this partner's alerts
     const { error } = await supabase.auth.signOut();
     if (error) {
       console.warn('[Auth] sign-out failed, clearing locally:', error);

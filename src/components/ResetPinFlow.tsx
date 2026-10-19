@@ -143,7 +143,7 @@ export function ResetPinFlow({ onCancel, onDone }: Props) {
   const subtitle = step === 'password' ? 'Enter your account password to continue' : step === 'new_pin' ? 'Choose a new 4-digit PIN' : 'Re-enter your new PIN to confirm';
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <StatusBar style="dark" />
 
       <View style={[styles.inner, { paddingTop: insets.top + ms(12) }]}>

@@ -20,7 +20,7 @@ import { toStage, FLOW_META, type VendorStage } from '../../src/components/order
 type Stat = { label: string; value: string; icon: keyof typeof Feather.glyphMap; color: string };
 
 // Buckets use the same stages as the Orders tab and order timeline.
-const PROGRESS_STAGES: VendorStage[] = ['accepted', 'picked-up', 'processing', 'out-for-delivery'];
+const PROGRESS_STAGES: VendorStage[] = ['accepted', 'preparing', 'picked-up', 'at-laundry', 'processing', 'out-for-delivery'];
 
 const forest = foodColors.forestGreen;
 const AMBER = { bg: 'rgba(245,158,11,0.14)', color: '#B45309' };
@@ -120,8 +120,8 @@ export default function HomeScreen() {
             {/* E-Chop: store status (create → review → approved carousel) */}
             {!isWash && vendor?.status === 'active' && <StoreHomeCard vendorId={vendor?.id} />}
 
-            {/* E-Wash availability */}
-            {isWash && (
+            {/* Accepting orders: E-Wash offers, and E-Chop customers can't order while paused */}
+            {(isWash || vendor?.status === 'active') && (
               <View style={styles.availCard}>
                 <View style={[styles.availIcon, { backgroundColor: accepting ? 'rgba(52,199,89,0.14)' : 'rgba(26,26,26,0.06)' }]}>
                   <View style={[styles.availDot, accepting ? styles.availDotOn : styles.availDotOff]} />
@@ -129,7 +129,9 @@ export default function HomeScreen() {
                 <View style={styles.availInfo}>
                   <Text style={styles.availTitle}>{accepting ? 'Accepting orders' : 'Paused'}</Text>
                   <Text style={styles.availSub} numberOfLines={1}>
-                    {accepting ? 'Receiving offers in your service area' : 'No new offers. Accepted orders continue.'}
+                    {accepting
+                      ? isWash ? 'Receiving offers in your service area' : 'Customers can order from your store'
+                      : isWash ? 'No new offers. Accepted orders continue.' : 'Customers can’t order now. Accepted orders continue.'}
                   </Text>
                 </View>
                 <Switch

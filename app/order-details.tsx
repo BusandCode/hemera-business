@@ -16,8 +16,9 @@ import { useAuth } from '../src/context/AuthContext';
 import { useVendorAccess } from '../src/hooks/useVendorAccess';
 import { VendorDialog, type VendorDialogConfig } from '../src/components/VendorDialog';
 import { StatusTimeline } from '../src/components/orders/StatusTimeline';
+import { OrderTimer } from '../src/components/orders/OrderTimer';
 import {
-  toStage, nextStageOf, advanceLabelFor, FLOW_META, type VendorStage,
+  toStage, nextStageOf, advanceLabelFor, metaFor, isWithHemera, type VendorStage,
 } from '../src/components/orders/statusFlow';
 
 type OrderRow = {
@@ -29,6 +30,7 @@ type OrderRow = {
   created_at: string;
   vendor_id: string | null;
   accepted_at: string | null;
+  preparing_at?: string | null;
 };
 
 export default function OrderDetailsScreen() {
@@ -47,7 +49,7 @@ export default function OrderDetailsScreen() {
     if (!id) { setLoading(false); return; }
     const { data, error } = await supabase
       .from('orders')
-      .select('id, order_type, status, total_kobo, metadata, created_at, vendor_id, accepted_at')
+      .select('id, order_type, status, total_kobo, metadata, created_at, vendor_id, accepted_at, preparing_at')
       .eq('id', String(id))
       .maybeSingle();
     if (error) console.warn('[order-details] load failed', error);
@@ -58,7 +60,8 @@ export default function OrderDetailsScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const stage: VendorStage = useMemo(() => toStage(order?.status), [order?.status]);
-  const next = nextStageOf(stage);
+  // E-Chop: New → Accepted → Preparing → Ready, then Hemera takes over. E-Wash: full flow.
+  const next = nextStageOf(stage, order?.order_type);
 
   const ref = order?.metadata?.ref
     ? String(order.metadata.ref).toUpperCase()
@@ -74,7 +77,8 @@ export default function OrderDetailsScreen() {
   const isMine = order?.vendor_id && vendor?.id && order.vendor_id === vendor.id;
 
   const showAccept  = stage === 'new' && isEwash && !order?.vendor_id;
-  const showReject  = stage === 'new' && isEwash && !order?.vendor_id;
+  // E-Wash: hide a request from you. E-Chop: reject your order (the customer is refunded).
+  const showReject  = stage === 'new' && (isEwash ? !order?.vendor_id : !!isMine);
   const showRelease = stage === 'accepted' && isEwash && isMine;
   const showAdvance = !!next && isMine;
 
@@ -109,7 +113,7 @@ export default function OrderDetailsScreen() {
         .eq('id', order.id)
         .eq('vendor_id', vendor?.id);
       console.log('[order-details] advance ←', { error: error?.message ?? null });
-      if (error) { setDialog({ tone: 'error', title: "Couldn't advance", message: error.message }); return; }
+      if (error) { setDialog({ tone: 'error', title: "Couldn't update", message: error.message.replace(/^[a-z_]+: /, '') }); return; }
       await load();
     } finally {
       setBusy(false);
@@ -141,6 +145,31 @@ export default function OrderDetailsScreen() {
   const dismiss = () => {
     if (!access.approved) return;
     if (!order || !vendor) return;
+    if (!isEwash) {
+      setDialog({
+        tone: 'confirm',
+        title: 'Reject this order?',
+        message: "The customer will be refunded to their Hemera wallet and told the item isn't available.",
+        primaryLabel: 'Reject',
+        secondaryLabel: 'Cancel',
+        onPrimary: async () => {
+          setBusy(true);
+          try {
+            const { error } = await supabase
+              .from('orders')
+              .update({ status: 'rejected', status_updated_at: new Date().toISOString() })
+              .eq('id', order.id)
+              .eq('vendor_id', vendor.id);
+            if (error) {
+              setDialog({ tone: 'error', title: "Couldn't reject", message: error.message.replace(/^[a-z_]+: /, '') });
+              return;
+            }
+            await load();
+          } finally { setBusy(false); }
+        },
+      });
+      return;
+    }
     setDialog({
       tone: 'confirm',
       title: 'Reject this order?',
@@ -184,7 +213,7 @@ export default function OrderDetailsScreen() {
     );
   }
 
-  const tone = FLOW_META[stage];
+  const tone = metaFor(stage, order?.order_type);
 
   return (
     <View style={styles.container}>
@@ -243,9 +272,36 @@ export default function OrderDetailsScreen() {
           </View>
         )}
 
+        <OrderTimer
+          orderType={order?.order_type}
+          status={order?.status}
+          createdAt={order?.created_at}
+          acceptedAt={order?.accepted_at}
+          preparingAt={order?.preparing_at}
+        />
         <Text style={styles.sectionTitle}>Status</Text>
         <View style={styles.card}>
-          <StatusTimeline currentStage={stage} />
+          <StatusTimeline currentStage={stage} orderType={order?.order_type} />
+          {isWithHemera(stage, order?.order_type) && stage !== 'delivered' && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: ms(8),
+                marginTop: ms(12),
+                padding: ms(12),
+                borderRadius: ms(12),
+                backgroundColor: 'rgba(52,199,89,0.10)',
+              }}
+            >
+              <Feather name="info" size={ms(14)} color={foodColors.success} />
+              <Text style={{ flex: 1, fontSize: ms(12), fontFamily: fonts.poppins.medium, color: foodColors.textPrimary }}>
+                {isEwash
+                  ? 'Hemera delivers it back to the customer and updates the order until it is delivered.'
+                  : "Hemera's rider takes it from here. Hemera updates the order until it is delivered."}
+              </Text>
+            </View>
+          )}
         </View>
 
         {(address || slot) && (
@@ -378,7 +434,7 @@ export default function OrderDetailsScreen() {
             >
               {busy ? <ActivityIndicator color="#fff" size="small" /> : (
                 <>
-                  <Text style={styles.actionPrimaryText}>{advanceLabelFor(stage)}</Text>
+                  <Text style={styles.actionPrimaryText}>{advanceLabelFor(stage, order?.order_type)}</Text>
                   <Feather name="arrow-right" size={ms(16)} color="#fff" />
                 </>
               )}

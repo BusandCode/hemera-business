@@ -3,19 +3,27 @@ import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { foodColors } from '../../constants/foodColors';
 import { fonts } from '../../constants/typography';
 import { ms } from '../../utils/responsive';
-import { VENDOR_FLOW, FLOW_META, type VendorStage } from './statusFlow';
+import { flowFor, metaFor, type VendorStage } from './statusFlow';
 
-export function StatusTimeline({ currentStage }: { currentStage: VendorStage }) {
+/** Steps for this order: E-Chop (food) and E-Wash (laundry) have different steps. */
+export function StatusTimeline({
+  currentStage,
+  orderType,
+}: {
+  currentStage: VendorStage;
+  orderType?: string | null;
+}) {
+  const flow = flowFor(orderType);
   const cancelled = currentStage === 'cancelled';
-  const currentIndex = cancelled ? -1 : VENDOR_FLOW.indexOf(currentStage);
+  const currentIndex = cancelled ? -1 : flow.indexOf(currentStage);
 
   return (
     <View style={styles.wrap}>
-      {VENDOR_FLOW.map((stage, index) => {
+      {flow.map((stage, index) => {
         const reached = currentIndex >= index;
         const isCurrent = currentIndex === index;
-        const isLast = index === VENDOR_FLOW.length - 1;
-        const meta = FLOW_META[stage];
+        const isLast = index === flow.length - 1;
+        const meta = metaFor(stage, orderType);
         return (
           <View key={stage} style={styles.row}>
             <View style={styles.rail}>

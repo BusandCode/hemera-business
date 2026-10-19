@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TextInput, TouchableOpacity,
-  ActivityIndicator, Platform, Switch, KeyboardAvoidingView, Modal, Pressable, FlatList, Image,
+  View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, Platform, Switch, KeyboardAvoidingView, Modal, Pressable, FlatList, Image,
 } from 'react-native';
+import { KeyboardAwareScrollView as ScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -188,7 +188,7 @@ export default function ProductFormScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior="padding"
     >
       <StatusBar style="dark" />
 
@@ -296,7 +296,7 @@ export default function ProductFormScreen() {
       </ScrollView>
 
       <Modal visible={categoryOpen} transparent animationType="fade" onRequestClose={() => setCategoryOpen(false)}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding">
           <Pressable style={styles.sheetRoot} onPress={() => setCategoryOpen(false)}>
             <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + ms(16) }]} onPress={() => {}}>
               <View style={styles.sheetHandle} />
