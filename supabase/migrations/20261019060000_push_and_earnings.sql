@@ -8,7 +8,7 @@
 --      delivered, cancelled).
 -- 2) Phone push for partners (Hemera Business). Every partner notice (vendor_notifications)
 --    is also pushed to the partner's phones, respecting their notification settings.
---    New orders, reminders and timeouts use the loud "orders" channel.
+--    New orders, reminders and timeouts play the "new order" sound (channel new_orders).
 -- 3) E-Wash payout: the laundry gets the laundry items (subtotal) minus the E-Wash commission
 --    (admin Pricing: ewash_commission_percent, default 0). Hemera keeps the pickup/delivery,
 --    service and express fees. Only for new orders; older orders stay as they are.
@@ -135,7 +135,7 @@ begin
     end if;
   end if;
 
-  v_channel := case when v_kind = 'order' then 'orders' else 'default' end;
+  v_channel := case when v_kind = 'order' then 'new_orders' else 'default' end;
 
   for v_tok in
     select distinct expo_push_token from public.partner_push_tokens
@@ -145,7 +145,8 @@ begin
       url     := 'https://exp.host/--/api/v2/push/send',
       body    := jsonb_build_object(
                    'to', v_tok, 'title', p_title, 'body', p_body,
-                   'sound', 'default', 'priority', 'high', 'channelId', v_channel,
+                   'sound', case when v_kind = 'order' then 'new_order.wav' else 'default' end,
+                   'priority', 'high', 'channelId', v_channel,
                    'data', coalesce(p_data, '{}'::jsonb) || jsonb_build_object('kind', v_kind)),
       headers := jsonb_build_object('Content-Type', 'application/json', 'Accept', 'application/json')
     );
@@ -497,6 +498,8 @@ as $$
 $$;
 
 revoke execute on function public.hemera_earnings_summary(timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.hemera_earnings_summary(timestamptz, timestamptz) to service_role;   -- admin dashboard server
+grant select on public.platform_earnings to service_role;
 
 -- Record everything already delivered and every subscription already paid.
 select public.hemera_record_earning(o.id)
@@ -511,3 +514,8 @@ select 'subscription', w.tx_ref, w.user_id, w.tx_ref, w.amount_kobo, w.amount_ko
  where w.status = 'success' and w.type = 'credit' and w.purpose = 'subscription'
    and coalesce(w.amount_kobo, 0) > 0 and w.tx_ref is not null
 on conflict (tx_ref) do nothing;
+
+-- Let the app see the new tables and functions right away.
+notify pgrst, 'reload schema';
+
+select 'Hemera push + earnings update finished' as result, public.hemera_earnings_summary() -> 'balance_kobo' as hemera_wallet_kobo;

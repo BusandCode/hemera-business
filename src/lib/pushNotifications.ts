@@ -1,6 +1,6 @@
 // Phone push for Hemera Business (partners).
 // After sign-in the phone's push address is saved for this partner, so new orders, reminders
-// and timeouts reach the phone even when the app is closed. Order alerts use a loud channel.
+// and timeouts reach the phone even when the app is closed. Order alerts play the "new order" sound.
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -29,11 +29,12 @@ function getProjectId(): string | undefined {
 
 async function setUpChannels() {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync('orders', {
+  // The sound of a channel can't change after it's created, so this channel has its own id.
+  await Notifications.setNotificationChannelAsync('new_orders', {
     name: 'New orders',
     description: 'New orders, reminders to accept, and timeouts',
     importance: Notifications.AndroidImportance.MAX,
-    sound: 'default',
+    sound: 'new_order.wav',
     vibrationPattern: [0, 500, 250, 500, 250, 500],
     enableVibrate: true,
     lightColor: '#E23A2E',

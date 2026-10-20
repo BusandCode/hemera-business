@@ -17,6 +17,7 @@ import { LockProvider } from '../src/context/LockContext';
 import { LockOverlay } from '../src/components/LockOverlay';
 import { AvailabilityProvider } from '../src/context/AvailabilityContext';
 import { SplashScreenView, SplashOverlay } from '../src/components/SplashScreenView';
+import { OrderAlarm } from '../src/components/OrderAlarm';
 import { PushRegistrar } from '../src/components/PushRegistrar';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -63,6 +64,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
               </Stack>
             </AvailabilityProvider>
+            <OrderAlarm />
             <LockOverlay />
             <PushRegistrar />
             </LockProvider>

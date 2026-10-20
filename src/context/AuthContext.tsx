@@ -118,6 +118,20 @@ function isDeadSessionError(error: AuthError | null): boolean {
 }
 
 let __authRenderCount = 0;
+/** 'customer' when this email belongs to a Hemera customer account. null if it can't be checked. */
+async function accountKind(): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc('hemera_account_kind');
+    if (error) return null;
+    return typeof data === 'string' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+const CUSTOMER_ACCOUNT_MESSAGE =
+  'This email is used on the Hemera customer app. Please sign in or register your business with a different email.';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   __authRenderCount++;
   if (__authRenderCount % 20 === 0) console.log('[AuthProvider] render #', __authRenderCount);
@@ -138,6 +152,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.auth.getUser();
         if (!active) return;
         if (isDeadSessionError(error)) {
+          await supabase.auth.signOut({ scope: 'local' });
+          setSession(null);
+        } else if ((await accountKind()) === 'customer') {
+          // A Hemera customer account can't use Hemera Business.
           await supabase.auth.signOut({ scope: 'local' });
           setSession(null);
         } else {
@@ -201,6 +219,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    if ((await accountKind()) === 'customer') {
+      await supabase.auth.signOut({ scope: 'local' });
+      setSession(null);
+      throw new Error(CUSTOMER_ACCOUNT_MESSAGE);
+    }
     setSession(data.session);
   };
 

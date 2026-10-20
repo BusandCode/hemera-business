@@ -3,7 +3,7 @@
     "name": "Hemera Business",
     "slug": "hemera-vendor",
     "scheme": "hemeravendor",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -34,7 +34,18 @@
       [
         "expo-notifications",
         {
-          "color": "#E23A2E"
+          "color": "#E23A2E",
+          "sounds": [
+            "./assets/sounds/new_order.wav"
+          ]
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ],
