@@ -30,7 +30,29 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B1020",
+          "image": "./assets/splash-blank.png",
+          "imageWidth": 1,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#0B1020",
+            "image": "./assets/splash-blank.png"
+          },
+          "android": {
+            "backgroundColor": "#0B1020",
+            "image": "./assets/splash-blank.png",
+            "imageWidth": 1
+          },
+          "ios": {
+            "backgroundColor": "#0B1020",
+            "image": "./assets/splash-blank.png",
+            "imageWidth": 1
+          }
+        }
+      ],
       [
         "expo-notifications",
         {
@@ -63,6 +85,7 @@
     },
     "updates": {
       "url": "https://u.expo.dev/72b81960-21b4-44b6-b61b-56e7f9af013f"
-    }
+    },
+    "backgroundColor": "#0B1020"
   }
 }

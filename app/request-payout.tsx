@@ -95,7 +95,7 @@ export default function RequestPayoutScreen() {
       console.log('[payout] create ←', { data, error: error?.message ?? null });
 
       if (error) {
-        setDialog({ tone: 'error', title: "Couldn't create payout", message: error.message });
+        setDialog({ tone: 'error', title: "Couldn't create payout", message: error.message.replace(/^[a-z_]+: /, '') });
         return;
       }
 
