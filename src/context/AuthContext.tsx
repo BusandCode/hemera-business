@@ -230,6 +230,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = async ({ email, password, fullName, applicantName, ...vendorInput }: RegisterDetails) => {
     const normalizedEmail = email.trim().toLowerCase();
 
+    // An email already used on the Hemera customer app can't become a partner account.
+    // Check before anything is created.
+    const { data: emailKind } = await supabase.rpc('hemera_email_kind', { p_email: normalizedEmail });
+    if (emailKind === 'customer') {
+      throw new Error('This email is already used on the Hemera customer app. Please register your business with a different email.');
+    }
+
     // Save BEFORE calling signUp: Supabase can fire SIGNED_IN (and so the vendor
     // loader above) before signUp() resolves.
     await savePendingVendor({
