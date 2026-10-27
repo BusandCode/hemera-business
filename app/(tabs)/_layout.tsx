@@ -5,7 +5,7 @@ import { SplashScreenView } from '../../src/components/SplashScreenView';
 import { VendorTabBar } from '../../src/components/VendorTabBar';
 
 export default function TabsLayout() {
-  const { session, vendor, loading, vendorLoading } = useAuth();
+  const { session, vendor, loading, vendorLoading, accountSuspended } = useAuth();
 
   if (loading) return <SplashScreenView />;
   if (!session) return <Redirect href={'/(auth)/sign-in' as any} />;
@@ -17,6 +17,9 @@ export default function TabsLayout() {
       </View>
     );
   }
+
+  // Suspended / deleted by Hemera: the "Account suspended" screen covers the app.
+  if (accountSuspended) return <View style={styles.center} />;
 
   if (session && !vendor && !vendorLoading) {
     return <Redirect href={'/(auth)/register' as any} />;

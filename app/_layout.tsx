@@ -19,6 +19,7 @@ import { AvailabilityProvider } from '../src/context/AvailabilityContext';
 import { SplashScreenView, SplashOverlay } from '../src/components/SplashScreenView';
 import { OrderAlarm } from '../src/components/OrderAlarm';
 import { PushRegistrar } from '../src/components/PushRegistrar';
+import { AccountSuspendedOverlay } from '../src/components/AccountSuspendedOverlay';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -66,6 +67,7 @@ export default function RootLayout() {
             </AvailabilityProvider>
             <OrderAlarm />
             <LockOverlay />
+            <AccountSuspendedOverlay />
             <PushRegistrar />
             </LockProvider>
           </AuthProvider>

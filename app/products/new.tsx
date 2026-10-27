@@ -64,6 +64,8 @@ export default function ProductFormScreen() {
   const [inStock, setInStock] = useState(true);
   const [prepMinutes, setPrepMinutes] = useState<number | null>(20);
   const [imageUri, setImageUri] = useState<string | null>(null); // local file or saved URL
+  const [reviewStatus, setReviewStatus] = useState<string | null>(null);
+  const [reviewNote, setReviewNote] = useState<string | null>(null);
 
   const [categoryOpen, setCategoryOpen] = useState(false);
 
@@ -71,7 +73,7 @@ export default function ProductFormScreen() {
     if (productId) {
       const { data } = await supabase
         .from('products')
-        .select('name, description, category, price_kobo, in_stock, image_url, eta_minutes')
+        .select('*')
         .eq('id', productId)
         .maybeSingle();
       if (data) {
@@ -83,6 +85,8 @@ export default function ProductFormScreen() {
         setInStock(!!data.in_stock);
         setImageUri(data.image_url ?? null);
         setPrepMinutes(data.eta_minutes ?? null);
+        setReviewStatus((data as any).review_status ?? null);
+        setReviewNote((data as any).review_note ?? null);
       }
     }
     setLoading(false);
@@ -143,11 +147,25 @@ export default function ProductFormScreen() {
         image_url,
         eta_minutes: prepMinutes,
       };
-      const { error } = editing
-        ? await supabase.from('products').update(payload).eq('id', productId)
-        : await supabase.from('products').insert(payload);
+      const { data: savedRows, error } = editing
+        ? await supabase.from('products').update(payload).eq('id', productId).select('*')
+        : await supabase.from('products').insert(payload).select('*');
       if (error) {
         setDialog({ tone: 'error', title: "Couldn't save", message: friendlyError(error.message) });
+        return;
+      }
+      const saved: any = Array.isArray(savedRows) ? savedRows[0] : savedRows;
+      if (saved?.review_status === 'pending' && (!editing || reviewStatus !== 'pending')) {
+        // New product, or a change to what customers see: Hemera reviews it first.
+        setDialog({
+          tone: 'success',
+          title: editing ? 'Sent for review again' : 'Product sent for review',
+          message: editing
+            ? 'You changed what customers see, so Hemera will review this product again before it shows to customers. We’ll notify you once it’s approved.'
+            : 'Hemera will review your product before customers can see it. This usually takes a few hours. We’ll notify you once it’s approved.',
+          primaryLabel: 'OK',
+          onPrimary: () => router.back(),
+        });
         return;
       }
       router.back();
@@ -206,6 +224,24 @@ export default function ProductFormScreen() {
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
+        {editing && reviewStatus === 'pending' ? (
+          <View style={[styles.reviewBox, styles.reviewBoxPending]}>
+            <Text style={styles.reviewTitle}>In review</Text>
+            <Text style={styles.reviewText}>Hemera is reviewing this product. Customers will see it once it’s approved.</Text>
+          </View>
+        ) : editing && reviewStatus === 'rejected' ? (
+          <View style={[styles.reviewBox, styles.reviewBoxRejected]}>
+            <Text style={styles.reviewTitle}>Not approved</Text>
+            <Text style={styles.reviewText}>
+              {reviewNote ? `Reason: ${reviewNote}\n` : ''}Fix the product and save it to send it for review again.
+            </Text>
+          </View>
+        ) : !editing ? (
+          <View style={[styles.reviewBox, styles.reviewBoxPending]}>
+            <Text style={styles.reviewText}>Hemera reviews new products before customers can see them.</Text>
+          </View>
+        ) : null}
+
         <Text style={styles.label}>Photo</Text>
         <TouchableOpacity style={styles.imageBox} onPress={pickImage} activeOpacity={0.85}>
           {imageUri ? (
@@ -331,6 +367,11 @@ export default function ProductFormScreen() {
 }
 
 const styles = StyleSheet.create({
+  reviewBox: { borderRadius: ms(12), padding: ms(12), marginBottom: ms(6) },
+  reviewBoxPending: { backgroundColor: 'rgba(37,93,222,0.08)' },
+  reviewBoxRejected: { backgroundColor: 'rgba(226,58,46,0.10)' },
+  reviewTitle: { fontSize: ms(12.5), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary, marginBottom: ms(2) },
+  reviewText: { fontSize: ms(11.5), lineHeight: ms(17), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary },
   flex: { flex: 1 },
   container: { flex: 1, backgroundColor: foodColors.background },
   centered: { alignItems: 'center', justifyContent: 'center' },

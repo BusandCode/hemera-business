@@ -24,6 +24,8 @@ type Product = {
   category: string | null;
   image_url: string | null;
   eta_minutes: number | null;
+  review_status?: 'pending' | 'approved' | 'rejected';
+  review_note?: string | null;
 };
 
 export default function ProductsScreen() {
@@ -49,7 +51,7 @@ export default function ProductsScreen() {
     setStoreStatus(store.status);
     const { data } = await supabase
       .from('products')
-      .select('id, store_id, name, price_kobo, in_stock, category, image_url, eta_minutes')
+      .select('*')
       .eq('store_id', store.id)
       .order('created_at', { ascending: false });
     setProducts((data ?? []) as Product[]);
@@ -93,6 +95,15 @@ export default function ProductsScreen() {
                 : storeStatus === 'suspended'
                   ? 'Your store is suspended. Contact Hemera support.'
                   : 'Your store is awaiting approval. You can add products once Hemera approves it.'}
+            </Text>
+          </View>
+        )}
+        {!loading && canEdit && (
+          <View style={styles.reviewInfo}>
+            <Feather name="shield" size={ms(15)} color={foodColors.badgeBlue} />
+            <Text style={styles.reviewInfoText}>
+              Hemera reviews every new product, and changes to its name, photo, description or category,
+              before customers can see it. You’ll get a notification once it’s approved.
             </Text>
           </View>
         )}
@@ -141,6 +152,13 @@ export default function ProductsScreen() {
                 <Text style={styles.rowMeta} numberOfLines={1}>
                   {p.category ?? 'Uncategorised'}{p.eta_minutes ? ` · ${p.eta_minutes} min` : ''} · {p.in_stock ? 'In stock' : 'Out of stock · hidden from customers'}
                 </Text>
+                {p.review_status === 'pending' ? (
+                  <Text style={styles.reviewPending} numberOfLines={1}>In review · customers can’t see it yet</Text>
+                ) : p.review_status === 'rejected' ? (
+                  <Text style={styles.reviewRejected} numberOfLines={2}>
+                    Not approved{p.review_note ? `: ${p.review_note}` : ''} · tap to fix
+                  </Text>
+                ) : null}
               </View>
               <Text style={styles.rowPrice}>{formatNaira(Math.round(p.price_kobo / 100))}</Text>
             </TouchableOpacity>
@@ -152,6 +170,10 @@ export default function ProductsScreen() {
 }
 
 const styles = StyleSheet.create({
+  reviewInfo: { flexDirection: 'row', gap: ms(8), alignItems: 'flex-start', backgroundColor: 'rgba(37,93,222,0.08)', borderRadius: ms(12), padding: ms(12), marginBottom: ms(12) },
+  reviewInfoText: { flex: 1, fontSize: ms(11.5), lineHeight: ms(17), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary },
+  reviewPending: { fontSize: ms(11), fontFamily: fonts.poppins.semiBold, color: '#B45309', marginTop: ms(3) },
+  reviewRejected: { fontSize: ms(11), fontFamily: fonts.poppins.semiBold, color: foodColors.primary, marginTop: ms(3) },
   lockCard: { flexDirection: 'row', gap: ms(8), alignItems: 'flex-start', backgroundColor: 'rgba(245,158,11,0.12)', borderRadius: ms(12), padding: ms(12), marginBottom: ms(12) },
   lockText: { flex: 1, fontSize: ms(11.5), lineHeight: ms(17), fontFamily: fonts.poppins.regular, color: '#B45309' },
   rowThumb: { width: ms(40), height: ms(40), borderRadius: ms(10), backgroundColor: foodColors.border },

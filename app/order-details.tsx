@@ -71,7 +71,8 @@ export default function OrderDetailsScreen() {
   const lines: any[] = Array.isArray(order?.metadata?.lines) ? order!.metadata!.lines : [];
   const itemsCount = Number(order?.metadata?.items ?? order?.metadata?.itemCount ?? lines.reduce((s, l) => s + (Number(l.qty) || 0), 0));
   const amount = formatNaira(Math.round(Number(order?.total_kobo ?? 0) / 100));
-  const address = String(order?.metadata?.address ?? '');
+  // Customer address is private: Hemera's riders handle pickup and delivery.
+  const address = '';
   const slot = String(order?.metadata?.slot ?? order?.metadata?.pickupTime ?? '');
   const isEwash = order?.order_type === 'ewash';
   const isMine = order?.vendor_id && vendor?.id && order.vendor_id === vendor.id;
@@ -306,7 +307,7 @@ export default function OrderDetailsScreen() {
 
         {(address || slot) && (
           <>
-            <Text style={styles.sectionTitle}>Pickup details</Text>
+            <Text style={styles.sectionTitle}>Pickup time</Text>
             <View style={styles.card}>
               {address ? (
                 <View style={styles.infoRow}>

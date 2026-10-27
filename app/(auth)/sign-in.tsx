@@ -12,8 +12,20 @@ import { foodColors } from '../../src/constants/foodColors';
 import { fonts } from '../../src/constants/typography';
 import { ms } from '../../src/utils/responsive';
 import { useAuth } from '../../src/context/AuthContext';
+import { supabase } from '../../src/lib/supabase';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** 'partner', 'customer', null (no account) — or undefined when it can't be checked. */
+async function emailKind(email: string): Promise<string | null | undefined> {
+  try {
+    const { data, error } = await supabase.rpc('hemera_email_kind', { p_email: email.trim().toLowerCase() });
+    if (error) return undefined;
+    return typeof data === 'string' ? data : null;
+  } catch {
+    return undefined;
+  }
+}
 
 export default function SignInScreen() {
   const router = useRouter();
@@ -38,7 +50,13 @@ export default function SignInScreen() {
       router.replace('/(tabs)' as any);
     } catch (e: any) {
       const msg = (e?.message ?? '').toLowerCase();
-      if (msg.includes('invalid login')) setError('Email or password is incorrect.');
+      if (msg.includes('invalid login')) {
+        const kind = await emailKind(email);
+        if (kind === null) setError('Account does not exist. Check the email, or register your business.');
+        else if (kind === 'customer') setError('This email is used on the Hemera customer app, not Hemera Business. Register your business with a different email.');
+        else if (kind === 'partner') setError('Incorrect password. Try again.');
+        else setError('Email or password is incorrect.');
+      }
       else if (msg.includes('not confirmed')) setError('Verify your email first. Check your inbox.');
       else if (msg.includes('network')) setError('No internet connection. Try again.');
       else setError(e?.message || 'Could not sign in. Try again.');

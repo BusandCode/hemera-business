@@ -88,6 +88,8 @@ type RegisterDetails = {
 type AuthContextType = {
   session: Session | null;
   vendor: Vendor | null;
+  /** True when Hemera deleted (suspended) this partner account: the app shows "Account suspended". */
+  accountSuspended: boolean;
   loading: boolean;
   vendorLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
@@ -139,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [loading, setLoading] = useState(true);
   const [vendorLoading, setVendorLoading] = useState(false);
+  const [accountSuspended, setAccountSuspended] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -215,6 +218,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, [session?.user.id]);
+
+  // Hemera can delete (suspend) a partner account. Check after sign-in and whenever the app comes back.
+  useEffect(() => {
+    if (!session) {
+      setAccountSuspended(false);
+      return;
+    }
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const { data, error } = await supabase.rpc('hemera_my_partner_state');
+        if (!cancelled && !error) setAccountSuspended(data === 'deleted');
+      } catch {
+        // offline: keep the last answer
+      }
+    };
+    check();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') check();
+    });
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, [session?.user.id, vendor?.status]);
 
   const signIn = async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -340,6 +368,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         session,
         vendor,
+        accountSuspended,
         loading,
         vendorLoading,
         signIn,
