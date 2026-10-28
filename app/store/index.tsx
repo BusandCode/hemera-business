@@ -19,6 +19,7 @@ import { HoursEditor } from '../../src/components/store/HoursEditor';
 import { CUISINES, MAX_CUISINES, PRICE_LEVELS } from '../../src/constants/cuisines';
 import { StoreOnboardingCarousel } from '../../src/components/store/StoreOnboardingCarousel';
 import { LiveOpenStatus } from '../../src/components/store/LiveOpenStatus';
+import { ReviewsSummaryLink } from '../../src/components/store/ReviewsSummaryLink';
 import {
   DAYS, DESCRIPTION_MAX,
   createStore, updateStore, deleteStore, useMyStore, uploadStoreCover, uploadStoreLogo, isLocalImage,
@@ -474,6 +475,7 @@ function StoreView({
       )}
 
       {store.status === 'approved' && <LiveOpenStatus refreshKey={store.hours ?? ''} />}
+      {store.status === 'approved' && <ReviewsSummaryLink storeId={store.id} />}
 
       <Text style={styles.sectionLabel}>COVER PHOTO</Text>
       {store.cover_url ? (

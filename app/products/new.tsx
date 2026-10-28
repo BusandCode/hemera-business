@@ -155,7 +155,8 @@ export default function ProductFormScreen() {
         return;
       }
       const saved: any = Array.isArray(savedRows) ? savedRows[0] : savedRows;
-      if (saved?.review_status === 'pending' && (!editing || reviewStatus !== 'pending')) {
+      if ((!editing && saved?.review_status !== 'approved') ||
+          (editing && saved?.review_status === 'pending' && reviewStatus !== 'pending')) {
         // New product, or a change to what customers see: Hemera reviews it first.
         setDialog({
           tone: 'success',
