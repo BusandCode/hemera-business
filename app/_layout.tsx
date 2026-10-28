@@ -18,6 +18,7 @@ import { LockOverlay } from '../src/components/LockOverlay';
 import { AvailabilityProvider } from '../src/context/AvailabilityContext';
 import { SplashScreenView, SplashOverlay } from '../src/components/SplashScreenView';
 import { OrderAlarm } from '../src/components/OrderAlarm';
+import { NavLoading } from '../src/components/NavLoading';
 import { PushRegistrar } from '../src/components/PushRegistrar';
 import { AccountSuspendedOverlay } from '../src/components/AccountSuspendedOverlay';
 
@@ -66,6 +67,7 @@ export default function RootLayout() {
               </Stack>
             </AvailabilityProvider>
             <OrderAlarm />
+            <NavLoading />
             <LockOverlay />
             <AccountSuspendedOverlay />
             <PushRegistrar />

@@ -219,6 +219,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [session?.user.id]);
 
+  // Keep the partner record fresh (e.g. Hemera approves the account) without restarting the app.
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    const tick = async () => {
+      if (AppState.currentState !== 'active') return;
+      try {
+        const v = await getMyVendor();
+        if (!cancelled && v) setVendor((cur) => (cur && JSON.stringify(cur) === JSON.stringify(v) ? cur : v));
+      } catch {
+        // offline: try again next time
+      }
+    };
+    const t = setInterval(tick, 30_000);
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') tick();
+    });
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [session?.user.id]);
+
   // Hemera can delete (suspend) a partner account. Check after sign-in and whenever the app comes back.
   useEffect(() => {
     if (!session) {

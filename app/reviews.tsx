@@ -14,6 +14,7 @@ import { fonts } from '../src/constants/typography';
 import { ms } from '../src/utils/responsive';
 import { useAuth } from '../src/context/AuthContext';
 import { supabase } from '../src/lib/supabase';
+import { useLiveRefresh } from '../src/hooks/useLiveRefresh';
 
 type Review = {
   id: string;
@@ -54,6 +55,7 @@ export default function ReviewsScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['store_reviews']);   // updates by itself
 
   const visible = reviews.filter((r) => !r.hidden);
   const avg = visible.length ? visible.reduce((s, r) => s + r.rating, 0) / visible.length : 0;

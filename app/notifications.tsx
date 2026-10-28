@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useLiveRefresh } from '../src/hooks/useLiveRefresh';
 import { View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -9,6 +10,7 @@ import { fonts } from '../src/constants/typography';
 import { ms } from '../src/utils/responsive';
 import { useAuth } from '../src/context/AuthContext';
 import { supabase } from '../src/lib/supabase';
+import { VendorDialog, type VendorDialogConfig } from '../src/components/VendorDialog';
 
 type Notif = {
   id: string;
@@ -26,6 +28,8 @@ export default function NotificationsScreen() {
   const [rows, setRows] = useState<Notif[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
+  const [clearing, setClearing] = useState(false);
 
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
@@ -52,7 +56,29 @@ export default function NotificationsScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['vendor_notifications']);   // updates by itself
   const onRefresh = () => { setRefreshing(true); load(); };
+
+  const clearAll = () => {
+    if (clearing || rows.length === 0) return;
+    setDialog({
+      tone: 'confirm',
+      title: 'Clear all notifications?',
+      message: 'This removes every notification from this list. It can’t be undone.',
+      primaryLabel: 'Clear',
+      secondaryLabel: 'Cancel',
+      onPrimary: async () => {
+        setClearing(true);
+        const { error } = await supabase.rpc('hemera_clear_my_notifications');
+        setClearing(false);
+        if (error) {
+          setDialog({ tone: 'error', title: 'Couldn’t clear', message: 'Please check your connection and try again.' });
+          return;
+        }
+        setRows([]);
+      },
+    });
+  };
 
   const iconFor = (kind: Notif['kind']) =>
     kind === 'payout' ? 'arrow-up-circle' :
@@ -68,7 +94,16 @@ export default function NotificationsScreen() {
           <Feather name="arrow-left" size={ms(22)} color={foodColors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
-        <View style={styles.backBtn} />
+        <TouchableOpacity
+          style={styles.clearBtn}
+          onPress={clearAll}
+          disabled={clearing || rows.length === 0}
+          hitSlop={10}
+        >
+          <Text style={[styles.clearText, (clearing || rows.length === 0) && styles.clearTextOff]}>
+            {clearing ? 'Clearing…' : 'Clear'}
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -118,6 +153,8 @@ export default function NotificationsScreen() {
           ))
         )}
       </ScrollView>
+
+      <VendorDialog visible={!!dialog} config={dialog} onClose={() => setDialog(null)} />
     </View>
   );
 }
@@ -129,6 +166,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: ms(20), paddingBottom: ms(12),
   },
   backBtn: { width: ms(36), height: ms(36), alignItems: 'flex-start', justifyContent: 'center' },
+  clearBtn: { minWidth: ms(36), height: ms(36), alignItems: 'flex-end', justifyContent: 'center' },
+  clearText: { fontSize: ms(13), fontFamily: fonts.poppins.semiBold, color: foodColors.primary },
+  clearTextOff: { color: foodColors.textMuted },
   headerTitle: { flex: 1, textAlign: 'center', fontSize: ms(16), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
   content: { paddingHorizontal: ms(20) },
 

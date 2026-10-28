@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useLiveRefresh } from '../../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator, Pressable, Switch,
 } from 'react-native';
@@ -87,6 +88,7 @@ export default function HomeScreen() {
   }, [vendor?.id, isWash]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['orders', 'vendor_payouts']);   // updates by itself
 
   const onRefresh = () => { setRefreshing(true); load(); };
 

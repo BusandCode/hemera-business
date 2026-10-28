@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLiveRefresh } from '../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, RefreshControl,
 } from 'react-native';
@@ -48,6 +49,7 @@ export default function OrderHistoryScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['orders']);   // updates by itself
   const onRefresh = () => { setRefreshing(true); load(); };
 
   const history = useMemo(() => {

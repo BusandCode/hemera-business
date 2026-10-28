@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useLiveRefresh } from '../../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
   RefreshControl, Image,
@@ -60,6 +61,7 @@ export default function ProductsScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['products', 'stores']);   // updates by itself
   const onRefresh = () => { setRefreshing(true); load(); };
   const canEdit = !!storeId && storeStatus === 'approved';
 

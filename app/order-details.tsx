@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLiveRefresh } from '../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, Alert,
 } from 'react-native';
@@ -58,6 +59,7 @@ export default function OrderDetailsScreen() {
   }, [id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['orders']);   // updates by itself
 
   const stage: VendorStage = useMemo(() => toStage(order?.status), [order?.status]);
   // E-Chop: New → Accepted → Preparing → Ready, then Hemera takes over. E-Wash: full flow.

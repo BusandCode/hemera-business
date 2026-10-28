@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useLiveRefresh } from '../../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator,
   RefreshControl,
@@ -60,6 +61,7 @@ export default function OrdersScreen() {
   }, [vendor?.id, isEwash]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['orders']);   // updates by itself
   const onRefresh = () => { setRefreshing(true); load(); };
 
   const activeOrder = useMemo(() => {

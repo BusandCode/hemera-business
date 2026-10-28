@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { useLiveRefresh } from '../../src/hooks/useLiveRefresh';
 import {
   View, Text, ScrollView, StyleSheet, RefreshControl, ActivityIndicator,
   TouchableOpacity,
@@ -53,6 +54,7 @@ export default function EarningsScreen() {
   }, [vendor?.id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  useLiveRefresh(load, ['orders', 'vendor_payouts']);   // updates by itself
 
   const onRefresh = () => { setRefreshing(true); load(); };
 
