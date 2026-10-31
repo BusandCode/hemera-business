@@ -15,6 +15,7 @@ import { StoreHomeCard } from '../../src/components/store/StoreHomeCard';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAvailability } from '../../src/context/AvailabilityContext';
 import { supabase } from '../../src/lib/supabase';
+import { VerificationBanner } from '../../src/components/VerificationBanner';
 import { getVendorEarnings, formatKobo, EMPTY_EARNINGS, type EarningsSummary } from '../../src/lib/earnings';
 import { toStage, FLOW_META, type VendorStage } from '../../src/components/orders/statusFlow';
 
@@ -114,6 +115,7 @@ export default function HomeScreen() {
           {greeting}, {vendor?.business_name ?? 'there'}
         </Text>
         <Text style={styles.subtitle}>{today}</Text>
+        <VerificationBanner />
 
         {loading ? (
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(40) }} />

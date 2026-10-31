@@ -208,6 +208,7 @@ export default function ProfileScreen() {
         {/* Account */}
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.group}>
+          <LinkRow icon="file-text" label="Verification documents" onPress={() => router.push('/verification' as any)} />
           <LinkRow icon="user" label="Personal information" onPress={() => router.push('/personal-information' as any)} />
           <LinkRow icon="lock" label="Security" onPress={() => router.push('/security' as any)} />
           <LinkRow icon="briefcase" label="Business information" onPress={() => router.push('/business-information' as any)} />
