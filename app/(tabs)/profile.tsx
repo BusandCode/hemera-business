@@ -14,6 +14,7 @@ import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { VendorDialog, type VendorDialogConfig } from '../../src/components/VendorDialog';
 import { useAuth } from '../../src/context/AuthContext';
+import { STATUS_LABEL, useVerification } from '../../src/lib/verification';
 import {
   listMyBankAccounts,
   maskAccountNumber,
@@ -25,6 +26,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { vendor, signOut } = useAuth();
+  const { data: verification } = useVerification();
 
   const [banks, setBanks] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -205,10 +207,26 @@ export default function ProfileScreen() {
           ))
         )}
 
+        {/* Verify Business */}
+        <Text style={styles.sectionLabel}>VERIFY BUSINESS</Text>
+        <View style={styles.group}>
+          <LinkRow
+            icon="shield"
+            label="Verify Business"
+            value={verification ? STATUS_LABEL[verification.status] : undefined}
+            valueColor={
+              verification?.status === 'approved' ? foodColors.success
+                : verification?.status === 'rejected' ? foodColors.primary
+                  : verification?.status === 'pending' ? '#B45309' : foodColors.textMuted
+            }
+            onPress={() => router.push('/verification' as any)}
+            last
+          />
+        </View>
+
         {/* Account */}
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.group}>
-          <LinkRow icon="file-text" label="Verification documents" onPress={() => router.push('/verification' as any)} />
           <LinkRow icon="user" label="Personal information" onPress={() => router.push('/personal-information' as any)} />
           <LinkRow icon="lock" label="Security" onPress={() => router.push('/security' as any)} />
           <LinkRow icon="briefcase" label="Business information" onPress={() => router.push('/business-information' as any)} />
@@ -266,12 +284,14 @@ function Row({
 }
 
 function LinkRow({
-  icon, label, onPress, last,
+  icon, label, onPress, last, value, valueColor,
 }: {
   icon: keyof typeof Feather.glyphMap;
   label: string;
   onPress: () => void;
   last?: boolean;
+  value?: string;
+  valueColor?: string;
 }) {
   return (
     <TouchableOpacity
@@ -283,6 +303,11 @@ function LinkRow({
         <Feather name={icon} size={ms(14)} color={foodColors.primary} />
       </View>
       <Text style={styles.linkLabel}>{label}</Text>
+      {!!value && (
+        <Text style={{ fontSize: ms(11.5), fontFamily: fonts.poppins.semiBold, color: valueColor ?? foodColors.textMuted, marginRight: ms(6) }}>
+          {value}
+        </Text>
+      )}
       <Feather name="chevron-right" size={ms(18)} color={foodColors.textMuted} />
     </TouchableOpacity>
   );

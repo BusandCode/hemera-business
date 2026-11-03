@@ -1,33 +1,45 @@
-// Partner verification documents (Profile → Verification documents).
+// Verify Business (Profile → Verify Business): documents, each reviewed by Hemera on its own.
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from './supabase';
 
 export type VerificationStatus = 'not_submitted' | 'pending' | 'approved' | 'rejected';
+export type DocStatus = 'pending' | 'verified' | 'rejected';
+export type DocType = 'nin' | 'cac' | 'utility' | 'tin' | 'student_id' | 'passport';
+export type SentDoc = { type: DocType; status: DocStatus; reason: string | null; uploaded_at: string | null };
 export type Verification = {
   status: VerificationStatus;
   note: string | null;
   is_student: boolean;
+  waived?: boolean;
   category: string;
   submitted_at: string | null;
+  required?: DocType[];
+  documents?: SentDoc[];
 };
-export type DocType = 'cac' | 'tin' | 'nin' | 'utility' | 'student_id';
+
+/** Overall status, as the partner sees it. */
+export const STATUS_LABEL: Record<VerificationStatus, string> = {
+  not_submitted: 'Not submitted',
+  pending: 'Pending review',
+  rejected: 'Action required',
+  approved: 'Verified',
+};
 
 export const DOCS: Record<DocType, { label: string; hint: string; number?: string }> = {
+  nin: { label: 'NIN', hint: 'Photo of the NIN card or slip of the business representative', number: 'NIN (11 digits)' },
   cac: { label: 'CAC certificate', hint: 'Photo of your CAC registration certificate' },
-  tin: { label: 'Tax ID (TIN)', hint: 'Photo of your TIN certificate or slip', number: 'TIN number' },
-  nin: { label: "Representative's NIN", hint: 'Photo of the NIN slip or card', number: 'NIN (11 digits)' },
   utility: { label: 'Utility bill', hint: 'Recent bill (electricity, water…) showing the business address' },
-  student_id: { label: 'Student ID card', hint: 'Your school ID card (school name, your name and photo visible)' },
+  tin: { label: 'Tax ID (TIN)', hint: 'Photo of your TIN certificate or slip', number: 'TIN number' },
+  student_id: { label: 'Student ID', hint: 'Your student ID or school identification (school name, your name and photo visible)' },
+  passport: { label: 'Passport photograph', hint: 'A clear, recent passport photo of your face' },
 };
 
 /** Which documents this partner must send. */
 export function requiredDocs(category: string, isStudent: boolean): DocType[] {
-  if (String(category).toLowerCase().includes('wash')) {
-    return isStudent ? ['utility', 'nin', 'student_id'] : ['cac', 'utility', 'nin'];
-  }
-  return ['cac', 'tin', 'nin', 'utility'];
+  if (String(category).toLowerCase().includes('wash') && isStudent) return ['student_id', 'nin', 'utility', 'passport'];
+  return ['nin', 'cac', 'utility', 'tin'];
 }
 
 export function useVerification() {

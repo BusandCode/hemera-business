@@ -1,4 +1,4 @@
-// Home: reminds the partner to send their verification documents (or fix them).
+// Home: reminds the partner to verify their business (or fix a rejected document).
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -13,10 +13,10 @@ export function VerificationBanner() {
   if (!data || data.status === 'approved') return null;
   const copy =
     data.status === 'pending'
-      ? { icon: 'clock' as const, title: 'Documents under review', text: 'Hemera is checking your documents.', color: '#B45309', bg: 'rgba(245,158,11,0.12)' }
+      ? { icon: 'clock' as const, title: 'Verify Business: Pending review', text: 'Hemera is checking your documents.', color: '#B45309', bg: 'rgba(245,158,11,0.12)' }
       : data.status === 'rejected'
-        ? { icon: 'alert-triangle' as const, title: 'Documents not approved', text: 'Tap to see why and send them again.', color: foodColors.primary, bg: 'rgba(226,58,46,0.08)' }
-        : { icon: 'file-text' as const, title: 'Send your verification documents', text: 'Needed before Hemera can approve you.', color: foodColors.badgeBlue, bg: 'rgba(37,93,222,0.08)' };
+        ? { icon: 'alert-triangle' as const, title: 'Verify Business: Action required', text: 'A document was rejected. Tap to see why and upload a new one.', color: foodColors.primary, bg: 'rgba(226,58,46,0.08)' }
+        : { icon: 'file-text' as const, title: 'Verify your business', text: 'Send your documents. Needed before Hemera can approve you.', color: foodColors.badgeBlue, bg: 'rgba(37,93,222,0.08)' };
   return (
     <TouchableOpacity style={[styles.card, { backgroundColor: copy.bg }]} onPress={() => router.push('/verification' as any)} activeOpacity={0.85}>
       <Feather name={copy.icon} size={ms(18)} color={copy.color} />

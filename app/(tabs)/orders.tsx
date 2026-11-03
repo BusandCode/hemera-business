@@ -16,6 +16,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useVendorAccess } from '../../src/hooks/useVendorAccess';
 import { supabase } from '../../src/lib/supabase';
 import { formatNaira } from '../../src/lib/vendor';
+import { VendorDialog, type VendorDialogConfig } from '../../src/components/VendorDialog';
 import { toStage, FLOW_META, type VendorStage } from '../../src/components/orders/statusFlow';
 
 type Order = {
@@ -37,6 +38,8 @@ export default function OrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const isEwash = vendor?.category === 'ewash';
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
 
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
@@ -64,26 +67,72 @@ export default function OrdersScreen() {
   useLiveRefresh(load, ['orders']);   // updates by itself
   const onRefresh = () => { setRefreshing(true); load(); };
 
+  // E-Wash: requests nobody has accepted yet (first laundry to accept gets it).
+  const requests = useMemo(
+    () =>
+      isEwash
+        ? orders
+            .filter((o) => !o.vendor_id && toStage(o.status) === 'new')
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        : [],
+    [orders, isEwash]
+  );
+  // Orders that are yours (E-Wash: accepted by you; E-Chop: your store's orders).
+  const mine = useMemo(
+    () => (isEwash ? orders.filter((o) => o.vendor_id === vendor?.id) : orders),
+    [orders, isEwash, vendor?.id]
+  );
+  const otherActive = useMemo(
+    () =>
+      mine
+        .filter((o) => { const s = toStage(o.status); return s !== 'delivered' && s !== 'cancelled'; })
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(1),
+    [mine]
+  );
+
+  const acceptRequest = async (o: Order) => {
+    if (!access.approved) {
+      setDialog({ tone: 'error', title: 'Not approved yet', message: 'You can accept orders once Hemera approves your account.' });
+      return;
+    }
+    if (acceptingId) return;
+    setAcceptingId(o.id);
+    try {
+      const { error } = await supabase.rpc('accept_ewash_order', { p_order_id: o.id });
+      if (error) {
+        const m = error.message ?? '';
+        setDialog({ tone: 'error', title: "Couldn't accept", message: m.includes(':') ? m.split(':').slice(1).join(':').trim() : m || 'Another laundry may have accepted it first.' });
+        await load();
+        return;
+      }
+      await load();
+      setDialog({ tone: 'success', title: 'Order accepted', message: 'It is now yours. Hemera will pick up the laundry and bring it to you.' });
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
   const activeOrder = useMemo(() => {
     // Most recent order that isn't finished.
-    const inflight = orders
+    const inflight = mine
       .filter((o) => {
         const s = toStage(o.status);
         return s !== 'delivered' && s !== 'cancelled';
       })
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return inflight[0] ?? null;
-  }, [orders]);
+  }, [mine]);
 
   const history = useMemo(
     () =>
-      orders
+      mine
         .filter((o) => {
           const s = toStage(o.status);
           return s === 'delivered' || s === 'cancelled';
         })
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
-    [orders]
+    [mine]
   );
 
   const openOrder = (id: string) =>
@@ -105,8 +154,34 @@ export default function OrdersScreen() {
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(40) }} />
         ) : (
           <>
+            {/* E-Wash: new requests, each with its own Accept button */}
+            {isEwash && (
+              <>
+                <Text style={styles.sectionLabel}>NEW REQUESTS{requests.length ? ` (${requests.length})` : ''}</Text>
+                {requests.length === 0 ? (
+                  <View style={[styles.emptyCard, { marginBottom: ms(22) }]}>
+                    <Feather name="inbox" size={ms(18)} color={foodColors.textMuted} />
+                    <Text style={styles.emptyText}>No new requests right now</Text>
+                  </View>
+                ) : (
+                  <View style={{ marginBottom: ms(22) }}>
+                    {requests.map((o) => (
+                      <RequestCard
+                        key={o.id}
+                        order={o}
+                        busy={acceptingId === o.id}
+                        disabled={!!acceptingId}
+                        onAccept={() => acceptRequest(o)}
+                        onOpen={() => openOrder(o.id)}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
+            )}
+
             {/* Active order hero */}
-            <Text style={styles.sectionLabel}>ACTIVE ORDER</Text>
+            <Text style={styles.sectionLabel}>{isEwash ? 'YOUR ACTIVE ORDER' : 'ACTIVE ORDER'}</Text>
 
             {activeOrder ? (
               <ActiveOrderHero
@@ -128,6 +203,15 @@ export default function OrdersScreen() {
                     ? 'New laundry offers and accepted pickups will appear here.'
                     : 'Orders assigned to your store will appear here.'}
                 </Text>
+              </View>
+            )}
+
+            {otherActive.length > 0 && (
+              <View style={{ marginTop: -ms(10), marginBottom: ms(18) }}>
+                <Text style={styles.sectionLabel}>MORE ACTIVE ORDERS ({otherActive.length})</Text>
+                {otherActive.map((o) => (
+                  <HistoryRow key={o.id} order={o} onPress={() => openOrder(o.id)} />
+                ))}
               </View>
             )}
 
@@ -159,6 +243,47 @@ export default function OrdersScreen() {
 
         <View style={styles.bottomSpacer} />
       </ScrollView>
+      <VendorDialog visible={!!dialog} config={dialog} onClose={() => setDialog(null)} />
+    </View>
+  );
+}
+
+function RequestCard({
+  order, busy, disabled, onAccept, onOpen,
+}: { order: Order; busy: boolean; disabled: boolean; onAccept: () => void; onOpen: () => void }) {
+  const ref = order.metadata?.ref
+    ? String(order.metadata.ref).toUpperCase()
+    : order.id.replace(/-/g, '').slice(0, 8).toUpperCase();
+  const m = order.metadata ?? {};
+  const lines: any[] = Array.isArray(m.lines) ? m.lines : [];
+  const items = Number(m.items ?? lines.reduce((s, l) => s + (Number(l?.qty) || 0), 0)) || 0;
+  const when = new Date(order.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+  const pickup = [m.pickup_date, m.slot].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.reqCard}>
+      <TouchableOpacity onPress={onOpen} activeOpacity={0.8}>
+        <View style={styles.reqTop}>
+          <Text style={styles.rowRef} numberOfLines={1}>Request #{ref}</Text>
+          {m.express ? <View style={styles.reqExpress}><Text style={styles.reqExpressText}>EXPRESS</Text></View> : null}
+        </View>
+        <Text style={styles.rowMeta} numberOfLines={1}>
+          {items ? `${items} item${items === 1 ? '' : 's'}` : 'Laundry pickup'}{m.covered_by_plan ? ' · Plan pickup' : ''} · {when}
+        </Text>
+        {!!pickup && <Text style={styles.rowMeta} numberOfLines={1}>Pickup: {pickup}</Text>}
+      </TouchableOpacity>
+      <View style={styles.reqActions}>
+        <TouchableOpacity style={styles.reqView} onPress={onOpen} activeOpacity={0.85}>
+          <Text style={styles.reqViewText}>View</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.reqAccept, disabled && !busy && { opacity: 0.5 }]} onPress={onAccept} disabled={disabled} activeOpacity={0.85}>
+          {busy ? <ActivityIndicator color="#fff" size="small" /> : (
+            <>
+              <Feather name="check" size={ms(14)} color="#fff" />
+              <Text style={styles.reqAcceptText}>Accept</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
     </View>
   );
 }
@@ -243,6 +368,15 @@ const styles = StyleSheet.create({
   title: { fontSize: ms(22), fontFamily: fonts.poppins.bold, color: foodColors.textPrimary },
   subtitle: { fontSize: ms(12.5), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary, marginTop: ms(2), marginBottom: ms(18) },
 
+  reqCard: { backgroundColor: foodColors.surface, borderRadius: ms(16), padding: ms(14), borderWidth: 1, borderColor: foodColors.border, marginBottom: ms(10) },
+  reqTop: { flexDirection: 'row', alignItems: 'center', gap: ms(8) },
+  reqExpress: { backgroundColor: 'rgba(226,58,46,0.10)', borderRadius: ms(6), paddingHorizontal: ms(6), paddingVertical: ms(2) },
+  reqExpressText: { fontSize: ms(9.5), fontFamily: fonts.poppins.bold, color: foodColors.primary },
+  reqActions: { flexDirection: 'row', gap: ms(10), marginTop: ms(12) },
+  reqView: { flex: 1, borderRadius: ms(12), borderWidth: 1, borderColor: foodColors.border, paddingVertical: ms(11), alignItems: 'center' },
+  reqViewText: { fontSize: ms(13), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary },
+  reqAccept: { flex: 2, flexDirection: 'row', gap: ms(6), borderRadius: ms(12), backgroundColor: foodColors.primary, paddingVertical: ms(11), alignItems: 'center', justifyContent: 'center' },
+  reqAcceptText: { fontSize: ms(13), fontFamily: fonts.poppins.bold, color: '#fff' },
   sectionLabel: { fontSize: ms(10.5), fontFamily: fonts.poppins.bold, letterSpacing: 0.8, color: foodColors.textMuted, marginBottom: ms(10) },
 
   // Active order hero
