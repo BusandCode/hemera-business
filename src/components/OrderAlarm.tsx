@@ -95,14 +95,18 @@ export function OrderAlarm() {
     const pushSub = Notifications.addNotificationReceivedListener(() => { check(); });
     const channel = supabase
       .channel(`${channelKey.current}-${vendorId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `vendor_id=eq.${vendorId}` }, () => { check(); })
-      .subscribe();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `vendor_id=eq.${vendorId}` }, () => { check(); });
+    // E-Wash: new requests have no laundry yet, so also listen for any new E-Wash order (rings at once).
+    if (orderType === 'ewash') {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: 'order_type=eq.ewash' }, () => { check(); });
+    }
+    channel.subscribe();
     return () => {
       clearInterval(timer);
       pushSub.remove();
       supabase.removeChannel(channel);
     };
-  }, [vendorId, appActive, check]);
+  }, [vendorId, appActive, check, orderType]);
 
   const loud = waiting.filter((w) => !silenced.includes(w.id));
   const ringing = appActive && enabled && loud.length > 0;
