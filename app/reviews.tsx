@@ -2,7 +2,7 @@
 // review; your reply shows under it on your restaurant page in the customer app.
 import { useCallback, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, RefreshControl, TextInput,
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, RefreshControl, TextInput, KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
@@ -74,7 +74,7 @@ export default function ReviewsScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
       <StatusBar style="dark" />
       <View style={[styles.header, { paddingTop: insets.top + ms(8) }]}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
@@ -167,7 +167,7 @@ export default function ReviewsScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

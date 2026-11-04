@@ -3,7 +3,7 @@
     "name": "Hemera Business",
     "slug": "hemera-vendor",
     "scheme": "hemeravendor",
-        "version": "1.1.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -69,7 +69,8 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

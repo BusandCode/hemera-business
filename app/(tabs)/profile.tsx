@@ -207,6 +207,16 @@ export default function ProfileScreen() {
           ))
         )}
 
+        {/* Thrud videos (E-Chop only) */}
+        {vendor?.category !== 'ewash' && (
+          <>
+            <Text style={styles.sectionLabel}>THRUD</Text>
+            <View style={styles.group}>
+              <LinkRow icon="film" label="Thrud videos" onPress={() => router.push('/thrud-videos' as any)} last />
+            </View>
+          </>
+        )}
+
         {/* Verify Business */}
         <Text style={styles.sectionLabel}>VERIFY BUSINESS</Text>
         <View style={styles.group}>
