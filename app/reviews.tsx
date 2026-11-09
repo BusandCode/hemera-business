@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, ActivityIndicator, RefreshControl, TextInput, KeyboardAvoidingView,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -95,7 +95,7 @@ export default function ReviewsScreen() {
           <View style={styles.emptyCard}>
             <Feather name="star" size={ms(22)} color={foodColors.textMuted} />
             <Text style={styles.emptyTitle}>No reviews yet</Text>
-            <Text style={styles.emptyText}>Customers can rate your restaurant after their order is delivered.</Text>
+            <Text style={styles.emptyText}>Customers can rate you after their order is delivered.</Text>
           </View>
         ) : (
           <>
@@ -175,7 +175,7 @@ function Stars({ value, size }: { value: number; size: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: ms(2), marginTop: ms(3) }}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <Feather key={n} name="star" size={size} color={n <= value ? foodColors.primary : foodColors.border} />
+        <MaterialCommunityIcons key={n} name="star" size={size} color={n <= value ? '#F5A524' : foodColors.border} />
       ))}
     </View>
   );

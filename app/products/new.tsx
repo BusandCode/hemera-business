@@ -17,6 +17,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { FOOD_CATEGORIES, toFoodCategory } from '../../src/constants/productCategories';
 import { friendlyError } from '../../src/lib/store';
 import { VendorDialog, type VendorDialogConfig } from '../../src/components/VendorDialog';
+import { MAX_BYTES, MAX_SECONDS, uploadVideo } from '../../src/lib/thrud';
 
 const IMAGE_BUCKET = 'product-images';
 // Preparation time choices (minutes). Shown to customers as the delivery estimate for this dish.
@@ -64,6 +65,9 @@ export default function ProductFormScreen() {
   const [inStock, setInStock] = useState(true);
   const [prepMinutes, setPrepMinutes] = useState<number | null>(20);
   const [imageUri, setImageUri] = useState<string | null>(null); // local file or saved URL
+  // Optional Thrud video of this product (max 15 s). Uploaded after the product is saved; Hemera reviews it.
+  const [video, setVideo] = useState<{ uri: string; durationSec: number; mimeType?: string | null } | null>(null);
+  const [videoErr, setVideoErr] = useState<string | null>(null);
   const [reviewStatus, setReviewStatus] = useState<string | null>(null);
   const [reviewNote, setReviewNote] = useState<string | null>(null);
 
@@ -116,6 +120,21 @@ export default function ProductFormScreen() {
     if (!result.canceled && result.assets?.[0]?.uri) setImageUri(result.assets[0].uri);
   };
 
+  const pickVideo = async (fromCamera: boolean) => {
+    setVideoErr(null);
+    const perm = fromCamera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) { setVideoErr(fromCamera ? 'Allow camera access to record a video.' : 'Allow access to your videos to pick one.'); return; }
+    const opts = { mediaTypes: ['videos'] as any, videoMaxDuration: MAX_SECONDS, allowsEditing: true, quality: 0.7 as any };
+    const result = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+    if (result.canceled || !result.assets?.[0]) return;
+    const a = result.assets[0];
+    const secs = typeof a.duration === 'number' ? a.duration / 1000 : NaN;   // milliseconds → seconds
+    if (!Number.isFinite(secs) || secs <= 0) { setVideoErr('Could not read how long this video is. Try another one.'); return; }
+    if (secs > MAX_SECONDS + 0.5) { setVideoErr(`This video is ${Math.round(secs)} seconds. Videos can be at most ${MAX_SECONDS} seconds — trim it and try again.`); return; }
+    if (a.fileSize && a.fileSize > MAX_BYTES) { setVideoErr('This video is too big (max 50 MB). Pick a shorter or lower-quality video.'); return; }
+    setVideo({ uri: a.uri, durationSec: Math.min(secs, MAX_SECONDS), mimeType: a.mimeType });
+  };
+
   const save = async () => {
     if (saving) return;
     if (!name.trim()) { setDialog({ tone: 'error', title: 'Name required', message: 'Enter a product name.' }); return; }
@@ -155,6 +174,19 @@ export default function ProductFormScreen() {
         return;
       }
       const saved: any = Array.isArray(savedRows) ? savedRows[0] : savedRows;
+
+      // Optional video: sent to Hemera for review (it shows on Thrud once this product and the video are approved).
+      let videoNote = '';
+      if (video && saved?.id) {
+        try {
+          await uploadVideo({ vendorId: vendor.id, storeId, productId: saved.id, localUri: video.uri, durationSec: video.durationSec, caption: '', mimeType: video.mimeType });
+          setVideo(null);
+          videoNote = ' Your video was sent for review too — it shows on Thrud once Hemera approves it.';
+        } catch (e: any) {
+          setDialog({ tone: 'error', title: 'Product saved, video not sent', message: `${e?.message ?? 'The video could not be uploaded.'} You can add it again from this product.` });
+          return;
+        }
+      }
       if ((!editing && saved?.review_status !== 'approved') ||
           (editing && saved?.review_status === 'pending' && reviewStatus !== 'pending')) {
         // New product, or a change to what customers see: Hemera reviews it first.
@@ -163,10 +195,14 @@ export default function ProductFormScreen() {
           title: editing ? 'Sent for review again' : 'Product sent for review',
           message: editing
             ? 'You changed what customers see, so Hemera will review this product again before it shows to customers. We’ll notify you once it’s approved.'
-            : 'Hemera will review your product before customers can see it. This usually takes a few hours. We’ll notify you once it’s approved.',
+            : 'Hemera will review your product before customers can see it. This usually takes a few hours. We’ll notify you once it’s approved.' + videoNote,
           primaryLabel: 'OK',
           onPrimary: () => router.back(),
         });
+        return;
+      }
+      if (videoNote) {
+        setDialog({ tone: 'success', title: 'Video sent for review', message: videoNote.trim(), primaryLabel: 'OK', onPrimary: () => router.back() });
         return;
       }
       router.back();
@@ -266,6 +302,29 @@ export default function ProductFormScreen() {
             <Text style={styles.removeImageText}>Remove photo</Text>
           </TouchableOpacity>
         )}
+
+        <Text style={styles.label}>Video for Thrud (optional)</Text>
+        {video ? (
+          <View style={styles.videoPicked}>
+            <Feather name="check-circle" size={ms(16)} color="#15803D" />
+            <Text style={styles.videoPickedText}>Video ready · {Math.round(video.durationSec)} s</Text>
+            <TouchableOpacity onPress={() => setVideo(null)} disabled={saving} hitSlop={8}>
+              <Text style={styles.removeImageText}>Remove</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.videoBtns}>
+            <TouchableOpacity style={styles.videoBtn} onPress={() => pickVideo(true)} disabled={saving} activeOpacity={0.85}>
+              <Feather name="video" size={ms(16)} color={foodColors.badgeBlue} /><Text style={styles.videoBtnText}>Record</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.videoBtn} onPress={() => pickVideo(false)} disabled={saving} activeOpacity={0.85}>
+              <Feather name="film" size={ms(16)} color={foodColors.badgeBlue} /><Text style={styles.videoBtnText}>From gallery</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+        <Text style={styles.hint}>
+          {videoErr ?? `Up to ${MAX_SECONDS} seconds. Customers near you watch it on Thrud and can add this meal to their cart. Hemera reviews it first.`}
+        </Text>
 
         <Text style={styles.label}>Name</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Jollof Rice & Chicken" placeholderTextColor={foodColors.textMuted} />
@@ -418,6 +477,11 @@ const styles = StyleSheet.create({
   imageEmptyTitle: { fontSize: ms(13), fontFamily: fonts.poppins.semiBold, color: foodColors.textPrimary, marginTop: ms(4) },
   imageEmptySub: { fontSize: ms(11), fontFamily: fonts.poppins.regular, color: foodColors.textSecondary },
   removeImage: { alignSelf: 'flex-end', paddingVertical: ms(6) },
+  videoBtns: { flexDirection: 'row', gap: ms(10) },
+  videoBtn: { flex: 1, flexDirection: 'row', gap: ms(6), alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: foodColors.badgeBlue, borderRadius: ms(12), paddingVertical: ms(11), backgroundColor: foodColors.surface },
+  videoBtnText: { fontSize: ms(13), fontFamily: fonts.poppins.semiBold, color: foodColors.badgeBlue },
+  videoPicked: { flexDirection: 'row', alignItems: 'center', gap: ms(8), backgroundColor: 'rgba(52,199,89,0.1)', borderRadius: ms(12), padding: ms(12) },
+  videoPickedText: { flex: 1, fontSize: ms(12.5), fontFamily: fonts.poppins.medium, color: foodColors.textPrimary },
   removeImageText: { fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: foodColors.primary },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: ms(8) },

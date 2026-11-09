@@ -14,6 +14,7 @@ import { ms } from '../../src/utils/responsive';
 import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { VendorDialog, type VendorDialogConfig } from '../../src/components/VendorDialog';
 import { useAuth } from '../../src/context/AuthContext';
+import { supabase } from '../../src/lib/supabase';
 import { STATUS_LABEL, useVerification } from '../../src/lib/verification';
 import {
   listMyBankAccounts,
@@ -32,10 +33,18 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
+  const [followers, setFollowers] = useState<number | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const load = useCallback(async () => {
     if (!vendor) { setLoading(false); return; }
     try {
+      // Customers who added the restaurant to their favourites (a number only).
+      if (vendor.category !== 'ewash') {
+        supabase.rpc('hemera_my_store_followers').then(({ data, error }: { data: unknown; error: unknown }) => {
+          if (!error && typeof data === 'number') setFollowers(data);
+        });
+      }
       const rows = await listMyBankAccounts(vendor.id);
       setBanks(rows);
     } finally {
@@ -80,13 +89,26 @@ export default function ProfileScreen() {
     primaryLabel: 'Yes',
     secondaryLabel: 'No',
     hideIcon: true,
-    onPrimary: () => { void signOut(); },
+    onPrimary: async () => {
+      setDialog(null);
+      setLoggingOut(true);
+      try { await signOut(); } finally { setLoggingOut(false); }
+    },
   });
 };
 
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
+      {/* Logging out: spinner over the screen until it's done */}
+      <Modal visible={loggingOut} transparent animationType="fade" statusBarTranslucent>
+        <View style={styles.signingOutBg}>
+          <View style={styles.signingOutBox}>
+            <ActivityIndicator size="large" color={foodColors.primary} />
+            <Text style={styles.signingOutText}>Logging out…</Text>
+          </View>
+        </View>
+      </Modal>
       <BusinessHeader />
 
       <ScrollView
@@ -144,6 +166,9 @@ export default function ProfileScreen() {
         <View style={styles.group}>
           <Row icon="briefcase" label="Business name" value={vendor?.business_name ?? '—'} />
           <Row icon="tag" label="Category" value={vendor?.category === 'ewash' ? 'E-Wash (Laundry)' : 'E-Chop (Food)'} />
+          {vendor?.category !== 'ewash' && followers !== null && (
+            <Row icon="heart" label="Followers" value={`${followers.toLocaleString()} customer${followers === 1 ? '' : 's'} added you to favourites`} />
+          )}
           <Row icon="phone" label="Business phone" value={vendor?.business_phone?.trim() || 'Not set'} />
           <Row icon="mail" label="Business email" value={vendor?.business_email?.trim() || 'Not set'} />
           <Row icon="map-pin" label="Service address" value={vendor?.address?.trim() || 'Not set'} last />
@@ -213,6 +238,16 @@ export default function ProfileScreen() {
             <Text style={styles.sectionLabel}>THRUD</Text>
             <View style={styles.group}>
               <LinkRow icon="film" label="Thrud videos" onPress={() => router.push('/thrud-videos' as any)} last />
+            </View>
+          </>
+        )}
+
+        {/* E-Wash: customer reviews (E-Chop has them on the Store screen) */}
+        {vendor?.category === 'ewash' && (
+          <>
+            <Text style={styles.sectionLabel}>REVIEWS</Text>
+            <View style={styles.group}>
+              <LinkRow icon="star" label="Customer reviews" onPress={() => router.push('/reviews' as any)} last />
             </View>
           </>
         )}
@@ -346,6 +381,9 @@ function ImageViewer({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: foodColors.background },
+  signingOutBg: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  signingOutBox: { backgroundColor: '#fff', borderRadius: 16, paddingVertical: 22, paddingHorizontal: 30, alignItems: 'center', gap: 12 },
+  signingOutText: { fontFamily: fonts.poppins.semiBold, fontSize: 14, color: foodColors.textPrimary },
   content: { paddingHorizontal: ms(20) },
 
   // Identity

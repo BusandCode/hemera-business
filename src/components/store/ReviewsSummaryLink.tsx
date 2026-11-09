@@ -1,7 +1,7 @@
 // Store screen: the restaurant's rating and a link to all customer reviews.
 import { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { supabase } from '../../lib/supabase';
@@ -29,7 +29,7 @@ export function ReviewsSummaryLink({ storeId }: { storeId: string }) {
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={() => router.push('/reviews' as any)}>
       <View style={styles.icon}>
-        <Feather name="star" size={ms(16)} color={foodColors.primary} />
+        <MaterialCommunityIcons name="star" size={ms(16)} color={'#F5A524'} />
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>Customer reviews</Text>

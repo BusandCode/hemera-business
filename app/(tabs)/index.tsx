@@ -16,6 +16,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useAvailability } from '../../src/context/AvailabilityContext';
 import { supabase } from '../../src/lib/supabase';
 import { VerificationBanner } from '../../src/components/VerificationBanner';
+import { PinSetupBanner } from '../../src/components/PinSetupBanner';
 import { getVendorEarnings, formatKobo, EMPTY_EARNINGS, type EarningsSummary } from '../../src/lib/earnings';
 import { toStage, FLOW_META, type VendorStage } from '../../src/components/orders/statusFlow';
 
@@ -116,6 +117,7 @@ export default function HomeScreen() {
         </Text>
         <Text style={styles.subtitle}>{today}</Text>
         <VerificationBanner />
+        <PinSetupBanner />
 
         {loading ? (
           <ActivityIndicator color={foodColors.primary} style={{ marginTop: ms(40) }} />

@@ -12,6 +12,10 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
+// PDF upload needs expo-document-picker in the app build. Without it, photos still work.
+let DocumentPicker: any = null;
+try { DocumentPicker = require('expo-document-picker'); } catch { DocumentPicker = null; }
+
 import { foodColors } from '../src/constants/foodColors';
 import { fonts } from '../src/constants/typography';
 import { ms } from '../src/utils/responsive';
@@ -38,7 +42,8 @@ export default function VerifyBusinessScreen() {
   const { data, loading, reload } = useVerification();
   const [kind, setKind] = useState<'shop' | 'student' | null>(null);
   const [photos, setPhotos] = useState<Partial<Record<DocType, string>>>({});
-  const [numbers, setNumbers] = useState<Partial<Record<DocType, string>>>({});
+  // Picked files that are not photos (PDF): type → file name / mime.
+  const [fileInfo, setFileInfo] = useState<Partial<Record<DocType, { name: string; mime: string }>>>({});
   const [sending, setSending] = useState(false);
   const [dialog, setDialog] = useState<VendorDialogConfig | null>(null);
 
@@ -71,7 +76,28 @@ export default function VerifyBusinessScreen() {
       if (!r.canceled && r.assets?.[0]?.uri) setPhotos((p) => ({ ...p, [type]: r.assets[0].uri }));
     } catch {
       setDialog({ tone: 'error', title: camera ? 'Camera not available' : 'Could not open photos',
-        message: camera ? 'Take the photo with your camera app, then tap “Choose photo”.' : 'Please try again.' });
+        message: camera ? 'Take the photo with your camera app, then tap “Gallery”.' : 'Please try again.' });
+    }
+  };
+
+  const pickFile = async (type: DocType) => {
+    if (!DocumentPicker?.getDocumentAsync) {
+      setDialog({ tone: 'error', title: 'PDF upload not available yet', message: 'Please update Hemera Business from the store to upload PDFs. You can take or choose a photo of the document now.' });
+      return;
+    }
+    try {
+      const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true, multiple: false });
+      const a = r?.assets?.[0];
+      if (r?.canceled || !a?.uri) return;
+      const mime = String(a.mimeType ?? (String(a.name ?? '').toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'));
+      if (a.size && a.size > 10 * 1024 * 1024) {
+        setDialog({ tone: 'error', title: 'File too large', message: 'Please choose a file smaller than 10 MB.' });
+        return;
+      }
+      setPhotos((p) => ({ ...p, [type]: a.uri }));
+      setFileInfo((f) => ({ ...f, [type]: { name: String(a.name ?? 'Document.pdf'), mime } }));
+    } catch {
+      setDialog({ tone: 'error', title: 'Could not open files', message: 'Please try again, or take a photo of the document.' });
     }
   };
 
@@ -79,16 +105,13 @@ export default function VerifyBusinessScreen() {
     if (!vendor || sending) return;
     for (const t of toUpload) {
       if (!photos[t]) { setDialog({ tone: 'error', title: 'Missing document', message: `Add your ${DOCS[t].label}.` }); return; }
-      if (DOCS[t].number && (numbers[t] ?? '').replace(/\D/g, '').length < 8) {
-        setDialog({ tone: 'error', title: 'Number needed', message: `Enter the ${DOCS[t].number}.` }); return;
-      }
     }
     setSending(true);
     try {
       const docs = [];
       for (const t of toUpload) {
-        const path = await uploadDocument(vendor.id, t, photos[t]!);
-        docs.push({ type: t, path, number: DOCS[t].number ? (numbers[t] ?? '').trim() : null });
+        const path = await uploadDocument(vendor.id, t, photos[t]!, fileInfo[t]?.mime ?? null);
+        docs.push({ type: t, path, number: null });
       }
       const { error } = await supabase.rpc('hemera_submit_verification', { p_docs: docs, p_is_student: isWash && isStudent });
       if (error) {
@@ -97,7 +120,7 @@ export default function VerifyBusinessScreen() {
         return;
       }
       setPhotos({});
-      setNumbers({});
+      setFileInfo({});
       await reload();
       setDialog({ tone: 'success', title: 'Documents sent', message: 'Hemera will review them and let you know. This usually takes less than a day.' });
     } catch (e: any) {
@@ -117,21 +140,20 @@ export default function VerifyBusinessScreen() {
           <Text style={styles.reasonText}>Rejected: {reason}</Text>
         </View>
       )}
-      {DOCS[t].number && (
-        <TextInput
-          style={styles.input}
-          value={numbers[t] ?? ''}
-          onChangeText={(v) => setNumbers((n) => ({ ...n, [t]: v }))}
-          placeholder={DOCS[t].number}
-          placeholderTextColor={foodColors.textMuted}
-          keyboardType="number-pad"
-          maxLength={20}
-        />
-      )}
       {photos[t] ? (
         <View>
-          <Image source={{ uri: photos[t] }} style={styles.preview} resizeMode="cover" />
-          <TouchableOpacity onPress={() => setPhotos((p) => { const n = { ...p }; delete n[t]; return n; })}>
+          {fileInfo[t]?.mime === 'application/pdf' ? (
+            <View style={styles.fileBox}>
+              <Feather name="file-text" size={ms(22)} color={foodColors.primary} />
+              <Text style={styles.fileName} numberOfLines={2}>{fileInfo[t]!.name}</Text>
+            </View>
+          ) : (
+            <Image source={{ uri: photos[t] }} style={styles.preview} resizeMode="cover" />
+          )}
+          <TouchableOpacity onPress={() => {
+            setPhotos((p) => { const n = { ...p }; delete n[t]; return n; });
+            setFileInfo((f) => { const n = { ...f }; delete n[t]; return n; });
+          }}>
             <Text style={styles.change}>Remove and choose again</Text>
           </TouchableOpacity>
         </View>
@@ -139,11 +161,15 @@ export default function VerifyBusinessScreen() {
         <View style={styles.pickRow}>
           <TouchableOpacity style={styles.pickBtn} onPress={() => pick(t, true)} activeOpacity={0.85}>
             <Feather name="camera" size={ms(15)} color={foodColors.primary} />
-            <Text style={styles.pickText}>Take photo</Text>
+            <Text style={styles.pickText}>Camera</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.pickBtn} onPress={() => pick(t, false)} activeOpacity={0.85}>
             <Feather name="image" size={ms(15)} color={foodColors.primary} />
-            <Text style={styles.pickText}>Choose photo</Text>
+            <Text style={styles.pickText}>Gallery</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.pickBtn} onPress={() => pickFile(t)} activeOpacity={0.85}>
+            <Feather name="file-text" size={ms(15)} color={foodColors.primary} />
+            <Text style={styles.pickText}>PDF</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -280,6 +306,8 @@ const styles = StyleSheet.create({
   pickBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: ms(6), borderWidth: 1, borderColor: foodColors.border, borderRadius: ms(10), paddingVertical: ms(11) },
   pickText: { fontSize: ms(12.5), fontFamily: fonts.poppins.semiBold, color: foodColors.primary },
   preview: { width: '100%', height: ms(160), borderRadius: ms(10), backgroundColor: foodColors.border },
+  fileBox: { flexDirection: 'row', alignItems: 'center', gap: ms(10), borderWidth: 1, borderColor: foodColors.border, borderRadius: ms(10), padding: ms(14), backgroundColor: 'rgba(226,58,46,0.05)' },
+  fileName: { flex: 1, fontSize: ms(13), fontFamily: fonts.poppins.medium, color: foodColors.textPrimary },
   change: { fontSize: ms(12), fontFamily: fonts.poppins.semiBold, color: foodColors.primary, marginTop: ms(8) },
   submit: { backgroundColor: foodColors.primary, borderRadius: ms(14), paddingVertical: ms(15), alignItems: 'center', marginTop: ms(6) },
   submitText: { fontSize: ms(14), fontFamily: fonts.poppins.bold, color: '#fff' },

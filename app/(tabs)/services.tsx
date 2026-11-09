@@ -13,6 +13,7 @@ import { BusinessHeader } from '../../src/components/BusinessHeader';
 import { useAuth } from '../../src/context/AuthContext';
 import { useVendorAccess } from '../../src/hooks/useVendorAccess';
 import { useAvailability } from '../../src/context/AvailabilityContext';
+import { PromoSlider } from '../../src/components/PromoSlider';
 
 export default function ServicesScreen() {
   const router = useRouter();
@@ -180,6 +181,11 @@ export default function ServicesScreen() {
               <Text style={styles.infoText}>
                 Every new store is reviewed by Hemera. Once your store is approved you can add products and receive E-Chop orders.
               </Text>
+            </View>
+
+            {/* Promotional cards (slide by themselves) */}
+            <View style={{ marginTop: ms(18) }}>
+              <PromoSlider />
             </View>
           </>
         )}

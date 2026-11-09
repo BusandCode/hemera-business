@@ -27,10 +27,24 @@ function getProjectId(): string | undefined {
   return (Constants.expoConfig as any)?.extra?.eas?.projectId ?? (Constants as any).easConfig?.projectId;
 }
 
+// Order alerts use this channel. Its sound is fixed when the phone first creates it, so it is only
+// created by an app BUILD that contains the sound (first launch of a new build, before any update),
+// or kept if it already exists. Until then alerts use the phone's normal notification sound.
+const ORDER_CHANNEL = 'new_orders_v2';
+
+function isFreshBuildLaunch(): boolean {
+  try {
+    const Updates = require('expo-updates');
+    return Updates?.isEmbeddedLaunch !== false;
+  } catch {
+    return true;
+  }
+}
+
 async function setUpChannels() {
   if (Platform.OS !== 'android') return;
-  // The sound of a channel can't change after it's created, so this channel has its own id.
-  await Notifications.setNotificationChannelAsync('new_orders', {
+  const existing = await Notifications.getNotificationChannelAsync(ORDER_CHANNEL).catch(() => null);
+  if (existing || isFreshBuildLaunch()) await Notifications.setNotificationChannelAsync(ORDER_CHANNEL, {
     name: 'New orders',
     description: 'New orders, reminders to accept, and timeouts',
     importance: Notifications.AndroidImportance.MAX,
@@ -41,6 +55,8 @@ async function setUpChannels() {
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     bypassDnd: true,
   });
+  // Older order channel (made by builds without the sound) is removed so there's one "New orders".
+  if (existing || isFreshBuildLaunch()) await Notifications.deleteNotificationChannelAsync('new_orders').catch(() => {});
   await Notifications.setNotificationChannelAsync('default', {
     name: 'Hemera Business',
     importance: Notifications.AndroidImportance.HIGH,

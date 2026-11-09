@@ -97,6 +97,30 @@ export async function uploadVideo(input: {
   }
 }
 
+export type VideoComment = { id: string; parent_id: string | null; author_name: string | null; body: string; created_at: string };
+
+export async function getMyVideo(id: string): Promise<MyVideo | null> {
+  const { data, error } = await supabase
+    .from('product_videos')
+    .select('id, product_id, video_path, caption, duration_sec, status, reject_reason, like_count, comment_count, created_at, reviewed_at, product:products(name, image_url, price_kobo)')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw new Error(friendly(error.message));
+  return (data ?? null) as unknown as MyVideo | null;
+}
+
+/** Comments and replies on one of your videos (customers' first names only). */
+export async function listVideoComments(videoId: string): Promise<VideoComment[]> {
+  const { data, error } = await supabase
+    .from('video_comments')
+    .select('id, parent_id, author_name, body, created_at')
+    .eq('video_id', videoId)
+    .order('created_at', { ascending: true })
+    .limit(500);
+  if (error) throw new Error(friendly(error.message));
+  return (data ?? []) as VideoComment[];
+}
+
 export async function deleteVideo(v: Pick<MyVideo, 'id' | 'video_path'>): Promise<void> {
   const { error } = await supabase.from('product_videos').delete().eq('id', v.id);
   if (error) throw new Error(friendly(error.message));

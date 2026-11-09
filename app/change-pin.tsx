@@ -13,6 +13,7 @@ import { fonts } from '../src/constants/typography';
 import { ms } from '../src/utils/responsive';
 import { supabase } from '../src/lib/supabase';
 import { VendorDialog } from '../src/components/VendorDialog';
+import { useLock } from '../src/context/LockContext';
 
 type Step = 'current' | 'new' | 'confirm';
 const PIN_LENGTH = 4;
@@ -158,6 +159,7 @@ function NumPad({
 
 export default function ChangePinScreen() {
   const router = useRouter();
+  const { refreshPinStatus } = useLock();
   const insets = useSafeAreaInsets();
 
   const [hasPin, setHasPin] = useState<boolean | null>(null);
@@ -243,7 +245,12 @@ export default function ChangePinScreen() {
 
       if (data === 'ok') {
         if (isChange) setDoneOpen(true);
-        else setCreatedOpen(true);
+        else {
+          // First PIN: switch on "Login with PIN" so the app opens with the PIN next time (like the customer app).
+          try { await supabase.rpc('set_pin_login', { p_enabled: true }); } catch {}
+          try { await refreshPinStatus(); } catch {}
+          setCreatedOpen(true);
+        }
         return;
       }
 

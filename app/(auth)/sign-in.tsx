@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator,
+  View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Keyboard,
 } from 'react-native';
 import { KeyboardAwareScrollView as ScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { Feather } from '@expo/vector-icons';
@@ -15,6 +15,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PINNED_FOOTER_SPACE = ms(64);
 
 /** 'partner', 'customer', null (no account) — or undefined when it can't be checked. */
 async function emailKind(email: string): Promise<string | null | undefined> {
@@ -37,6 +38,15 @@ export default function SignInScreen() {
   const [showPass, setShowPass] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const handleSubmit = async () => {
     if (busy) return;
@@ -66,78 +76,96 @@ export default function SignInScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
+    <View style={styles.container}>
       <StatusBar style="dark" />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + ms(60), paddingBottom: insets.bottom + ms(40) }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.brandRow}>
-          <View style={styles.logoDot} />
-          <Text style={styles.brand}>HEMERA BUSINESS</Text>
-        </View>
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + ms(60), paddingBottom: insets.bottom + ms(40) + PINNED_FOOTER_SPACE },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.brandRow}>
+            <View style={styles.logoDot} />
+            <Text style={styles.brand}>HEMERA BUSINESS</Text>
+          </View>
 
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to manage your store, orders and earnings.</Text>
+          <Text style={styles.title}>Welcome back</Text>
+          <Text style={styles.subtitle}>Sign in to manage your store, orders and earnings.</Text>
 
-        <Text style={styles.label}>Email Address</Text>
-        <View style={styles.inputWrap}>
-          <Feather name="mail" size={ms(16)} color={foodColors.textMuted} />
-          <TextInput
-            style={styles.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@business.com"
-            placeholderTextColor={foodColors.textMuted}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
+          <Text style={styles.label}>Email Address</Text>
+          <View style={styles.inputWrap}>
+            <Feather name="mail" size={ms(16)} color={foodColors.textMuted} />
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@business.com"
+              placeholderTextColor={foodColors.textMuted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
 
-        <Text style={styles.label}>Password</Text>
-        <View style={styles.inputWrap}>
-          <Feather name="lock" size={ms(16)} color={foodColors.textMuted} />
-          <TextInput
-            style={styles.input}
-            value={password}
-            onChangeText={setPassword}
-            placeholder="Your password"
-            placeholderTextColor={foodColors.textMuted}
-            secureTextEntry={!showPass}
-            autoCapitalize="none"
-          />
-          <TouchableOpacity onPress={() => setShowPass((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Feather name={showPass ? 'eye-off' : 'eye'} size={ms(16)} color={foodColors.textMuted} />
+          <Text style={styles.label}>Password</Text>
+          <View style={styles.inputWrap}>
+            <Feather name="lock" size={ms(16)} color={foodColors.textMuted} />
+            <TextInput
+              style={styles.input}
+              value={password}
+              onChangeText={setPassword}
+              placeholder="Your password"
+              placeholderTextColor={foodColors.textMuted}
+              secureTextEntry={!showPass}
+              autoCapitalize="none"
+            />
+            <TouchableOpacity onPress={() => setShowPass((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Feather name={showPass ? 'eye-off' : 'eye'} size={ms(16)} color={foodColors.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          {error ? (
+            <View style={styles.errorBox}>
+              <Feather name="alert-circle" size={ms(14)} color="#FF3B30" />
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
+          <TouchableOpacity
+            style={[styles.submit, busy && styles.submitDisabled]}
+            onPress={handleSubmit}
+            disabled={busy}
+            activeOpacity={0.85}
+          >
+            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Sign In</Text>}
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.switchLink} onPress={() => router.replace('/(auth)/register' as any)}>
+            <Text style={styles.switchText}>New to Hemera Business? Create an account</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      {!keyboardVisible && (
+        <View style={[styles.footerPinned, { bottom: insets.bottom + ms(16) }]}>
+          <TouchableOpacity
+            style={styles.forgotPill}
+            onPress={() => router.push({ pathname: '/(auth)/forgot-password', params: { email: email.trim() } } as any)}
+          >
+            <Feather name="key" size={ms(12)} color={foodColors.textMuted} />
+            <Text style={styles.forgotText}>Forgot password?</Text>
           </TouchableOpacity>
         </View>
-
-        {error ? (
-          <View style={styles.errorBox}>
-            <Feather name="alert-circle" size={ms(14)} color="#FF3B30" />
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        <TouchableOpacity
-          style={[styles.submit, busy && styles.submitDisabled]}
-          onPress={handleSubmit}
-          disabled={busy}
-          activeOpacity={0.85}
-        >
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Sign In</Text>}
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.switchLink} onPress={() => router.replace('/(auth)/register' as any)}>
-          <Text style={styles.switchText}>New to Hemera Business? Create an account</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: foodColors.background },
+  fill: { flex: 1 },
   content: { paddingHorizontal: ms(24) },
 
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: ms(8), marginBottom: ms(28) },
@@ -173,4 +201,8 @@ const styles = StyleSheet.create({
 
   switchLink: { alignItems: 'center', paddingVertical: ms(18) },
   switchText: { fontSize: ms(12.5), fontFamily: fonts.poppins.semiBold, color: foodColors.primary },
+
+  footerPinned: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  forgotPill: { flexDirection: 'row', alignItems: 'center', gap: ms(6), paddingVertical: ms(12), paddingHorizontal: ms(12) },
+  forgotText: { fontSize: ms(14), fontFamily: fonts.poppins.semiBold, color: foodColors.textMuted },
 });
